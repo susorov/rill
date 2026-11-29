@@ -87,18 +87,31 @@ fn compile_file(path: &str) -> Result<Bytecode, String> {
     let source =
         std::fs::read_to_string(path).map_err(|error| format!("cannot read '{path}': {error}"))?;
 
-    let diagnostic = |message: &str, start: usize| {
-        let offset = start.min(source.len());
-        let prefix = &source[..offset];
-
-        let line = prefix.bytes().filter(|&byte| byte == b'\n').count() + 1;
-        let column = prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1;
-
-        format!("{path}:{line}:{column}: {message}")
-    };
-
     let program = rill_syntax::parser::parse(&source)
-        .map_err(|error| diagnostic(&error.message, error.span.start))?;
+        .map_err(|error| format_diagnostic(path, &source, &error.message, error.span.start))?;
 
-    rill_compiler::compile(&program).map_err(|error| diagnostic(&error.message, error.span.start))
+    rill_compiler::compile(&program)
+        .map_err(|error| format_diagnostic(path, &source, &error.message, error.span.start))
+}
+
+fn format_diagnostic(path: &str, source: &str, message: &str, start: usize) -> String {
+    let offset = start.min(source.len());
+    let prefix = &source[..offset];
+
+    let (mut line, mut column) = (1, 1);
+    let mut chars = prefix.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\r' || ch == '\n' {
+            // Treat CRLF as one newline, matching the lexer.
+            if ch == '\r' && chars.peek() == Some(&'\n') {
+                chars.next();
+            }
+            line += 1;
+            column = 1;
+        } else {
+            column += 1;
+        }
+    }
+
+    format!("{path}:{line}:{column}: {message}")
 }

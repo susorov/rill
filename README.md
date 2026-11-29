@@ -19,7 +19,7 @@ Download the appropriate binary from [GitHub Releases](https://github.com/susoro
 For example, on macOS Apple Silicon:
 
 ```bash
-tar -xzf rill-v0.1.0-alpha.6-macos-arm64.tar.gz
+tar -xzf rill-v0.1.0-alpha.7-macos-arm64.tar.gz
 chmod +x rill
 ./rill --version
 ```
@@ -61,8 +61,8 @@ rill --help
 
 ## License
 
-Rill is licensed under either the [MIT license](LICENSE-MIT) or the
-[Apache License, Version 2.0](LICENSE-APACHE), at your option.
+Rill is licensed under either the [MIT](LICENSE-MIT) or the
+[Apache 2.0](LICENSE-APACHE) license, at your option.
 
 Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in Rill by you shall be dual licensed as above, without any

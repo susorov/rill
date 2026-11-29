@@ -36,15 +36,16 @@ jobs:
         run: |
           mkdir dist
           cp README.md LICENSE-APACHE LICENSE-MIT target/release/
+          cp -R docs editors target/release/
           tar -czf "dist/rill-${{ github.ref_name }}-${{ matrix.platform }}.tar.gz" \
-            -C target/release rill README.md LICENSE-APACHE LICENSE-MIT
+            -C target/release rill README.md LICENSE-APACHE LICENSE-MIT docs editors
 
       - name: Package Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           mkdir dist
-          Compress-Archive -Path target/release/rill.exe, README.md, LICENSE-APACHE, LICENSE-MIT `
+          Compress-Archive -Path target/release/rill.exe, README.md, LICENSE-APACHE, LICENSE-MIT, docs, editors `
             -DestinationPath "dist/rill-${{ github.ref_name }}-${{ matrix.platform }}.zip"
 
       - uses: actions/upload-artifact@v7
