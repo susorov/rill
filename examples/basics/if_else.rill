@@ -1,0 +1,22 @@
+let count = 10
+
+if (count > 5) {
+    let message = "greater"
+    print(message)
+} else {
+    let message = "not greater"
+    print(message)
+}
+
+if (false) {
+    print("skipped")
+} else {
+    if (count == 10) {
+        print("nested")
+    }
+}
+
+if (false) {
+    print("skipped")
+}
+print("done")

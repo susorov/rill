@@ -35,10 +35,28 @@ Variables must be declared before use. Redeclaration and reassignment are not al
 
 Reserved words: `let`, `if`, `else`, `int`, `float`, `bool`, `true`, `false`, `print`.
 
-The parser accepts `if condition { ... }` with an optional `else { ... }` block.
+## Conditionals
+
+`if (condition) { ... }` executes its block when the condition is true, with an
+optional `else { ... }` block for false. Conditions must be boolean; parentheses
+around the condition are required. Both branches are checked at compile time.
+
+```rill
+if (10 > 5) {
+    print("greater")
+} else {
+    print("not greater")
+}
+```
+
 The opening brace can appear on the next line. The `else` keyword may follow
 the closing brace on the same line or after blank lines and comments.
-Conditional execution is pending compiler support.
+Blocks may be empty or contain nested conditionals. `else if` is not supported;
+use a nested `if` inside an `else` block.
+
+Variables declared inside a block are visible only within that block.
+They cannot shadow visible outer variables. Separate branches may declare the
+same name.
 
 ## Printing
 
@@ -89,6 +107,6 @@ Comparisons cannot be chained.
 
 ## Limitations
 
-Rill currently does not support other operators, expression grouping, type annotations, control flow, or variable reassignment.
+Rill currently does not support other operators, general expression grouping, type annotations, loops, or variable reassignment.
 
 Line endings can be LF, CRLF, or CR.

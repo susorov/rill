@@ -8,6 +8,76 @@ use rill_vm::value::Value;
 use rill_vm::vm::{Vm, VmError};
 
 #[test]
+fn jumps_select_one_branch_and_consume_the_condition() {
+    for (condition, expected) in [(true, 1), (false, 2)] {
+        let code = Bytecode {
+            instructions: vec![
+                PushBoolean(condition),
+                Instruction::JumpIfFalse(4),
+                PushInteger(1),
+                Instruction::Jump(5),
+                PushInteger(2),
+            ],
+            local_count: 0,
+        };
+        let mut vm = Vm::new(&code);
+        vm.run().unwrap();
+        assert_eq!(vm.stack(), &[Value::Integer(expected)]);
+        assert_eq!(vm.instruction_pointer(), code.instructions.len());
+    }
+}
+
+#[test]
+fn jump_errors_preserve_state() {
+    for (prefix, jump, expected) in [
+        (vec![], Instruction::JumpIfFalse(1), VmError::StackUnderflow),
+        (
+            vec![PushInteger(1)],
+            Instruction::JumpIfFalse(2),
+            VmError::InvalidCondition,
+        ),
+        (
+            vec![PushBoolean(true)],
+            Instruction::JumpIfFalse(3),
+            VmError::InvalidJumpTarget(3),
+        ),
+        (
+            vec![PushBoolean(false)],
+            Instruction::JumpIfFalse(1),
+            VmError::InvalidJumpTarget(1),
+        ),
+        (
+            vec![PushInteger(1)],
+            Instruction::Jump(0),
+            VmError::InvalidJumpTarget(0),
+        ),
+        (
+            vec![PushInteger(1)],
+            Instruction::Jump(3),
+            VmError::InvalidJumpTarget(3),
+        ),
+    ] {
+        let setup = Bytecode {
+            instructions: prefix.clone(),
+            local_count: 0,
+        };
+        let mut setup_vm = Vm::new(&setup);
+        setup_vm.run().unwrap();
+        let mut instructions = prefix;
+        instructions.push(jump);
+        let code = Bytecode {
+            instructions,
+            local_count: 0,
+        };
+        let mut vm = Vm::new(&code);
+        assert_eq!(vm.run(), Err(expected));
+        assert_eq!(vm.stack(), setup_vm.stack());
+        assert_eq!(vm.instruction_pointer(), setup.instructions.len());
+        assert!(vm.locals().is_empty());
+    }
+}
+
+#[test]
 fn mixed_numeric_comparisons_promote_integers_to_floats() {
     // Expected results are ordered as ==, !=, <, >, <=, >=.
     let equal = [true, false, false, false, true, true];

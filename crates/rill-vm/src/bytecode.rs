@@ -5,7 +5,7 @@ use std::fmt;
 /// Instructions and local slot count for a program.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Bytecode {
-    /// Instructions in execution order.
+    /// Instructions addressed by zero-based index.
     pub instructions: Vec<Instruction>,
     /// Number of local slots, addressed from zero.
     pub local_count: u32,
@@ -31,6 +31,11 @@ pub enum Instruction {
     StoreLocal(u32),
     /// Copy a local slot's value onto the operand stack.
     LoadLocal(u32),
+    /// Pop a boolean and jump forward to an absolute instruction index if false.
+    /// The instruction count is a valid target and ends execution.
+    JumpIfFalse(usize),
+    /// Jump forward to an absolute instruction index. The instruction count ends execution.
+    Jump(usize),
     /// Pop and print a value followed by a newline.
     Print,
     /// Print an empty line.
@@ -58,6 +63,8 @@ impl fmt::Display for Instruction {
             Self::PushString(value) => write!(f, "PUSH_STRING {value:?}"),
             Self::StoreLocal(slot) => write!(f, "STORE_LOCAL {slot}"),
             Self::LoadLocal(slot) => write!(f, "LOAD_LOCAL {slot}"),
+            Self::JumpIfFalse(target) => write!(f, "JUMP_IF_FALSE {target}"),
+            Self::Jump(target) => write!(f, "JUMP {target}"),
             Self::NotEqual => write!(f, "NOT_EQUAL"),
             Self::Equal => write!(f, "EQUAL"),
             Self::GreaterThan => write!(f, "GREATER_THAN"),

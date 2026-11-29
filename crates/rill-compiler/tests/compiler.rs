@@ -9,6 +9,35 @@ use rill_vm::bytecode::Instruction::{
 use rill_vm::bytecode::{Bytecode, Instruction};
 
 #[test]
+fn rejects_invalid_conditions_and_branch_bindings() {
+    for (source, message) in [
+        ("if (1) {}", "if condition must be a boolean"),
+        (
+            "if (false) { print(missing) }",
+            "undefined variable 'missing'",
+        ),
+        (
+            "if (true) { let x = 1 }\nprint(x)",
+            "undefined variable 'x'",
+        ),
+        (
+            "if (true) { let x = 1 } else { print(x) }",
+            "undefined variable 'x'",
+        ),
+        (
+            "let x = 1\nif (true) { let x = 2 }",
+            "variable 'x' is already declared",
+        ),
+    ] {
+        assert_eq!(
+            compile(&parse(source).unwrap()).unwrap_err().message,
+            message,
+            "{source}"
+        );
+    }
+}
+
+#[test]
 fn compiles_less_than_and_infers_boolean_result() {
     let code = compile(
         &parse("let a = 10\nlet copy = a\nlet result = copy < 5\nprint(result == true)").unwrap(),

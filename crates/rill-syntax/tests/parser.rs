@@ -389,7 +389,7 @@ fn accepts_empty_programs() {
 #[test]
 fn accepts_else_on_the_same_or_a_later_line() {
     for separator in [" ", "\n", " // comment\r\n\r\n", "\r// comment\r"] {
-        let source = format!("if true\n{{ print(1) }}{separator}else {{ print(2) }}");
+        let source = format!("if (true)\n{{ print(1) }}{separator}else {{ print(2) }}");
         let program = parse(&source).unwrap();
         let [
             Statement::If {
@@ -409,8 +409,21 @@ fn accepts_else_on_the_same_or_a_later_line() {
 }
 
 #[test]
+fn requires_parentheses_around_if_conditions() {
+    for (source, message, span) in [
+        ("if true {}", "expected '('", Span::new(3, 7)),
+        ("if (true {}", "expected ')'", Span::new(9, 10)),
+    ] {
+        let error = parse(source).unwrap_err();
+        assert_eq!(error.message, message);
+        assert_eq!(error.span, span);
+    }
+    assert!(parse("if(true) {}").is_ok());
+}
+
+#[test]
 fn preserves_the_statement_separator_after_an_if_without_else() {
-    let source = "if true {\n    if false {}\n    print(1)\n}\n// next statement\nprint(2)";
+    let source = "if (true) {\n    if (false) {}\n    print(1)\n}\n// next statement\nprint(2)";
     let program = parse(source).unwrap();
     let [
         Statement::If {
@@ -438,8 +451,8 @@ fn preserves_the_statement_separator_after_an_if_without_else() {
 #[test]
 fn requires_a_newline_between_statements_in_blocks() {
     for source in [
-        "if true { print(1) print(2) }",
-        "if true {} else { if false {} print(2) }",
+        "if (true) { print(1) print(2) }",
+        "if (true) {} else { if (false) {} print(2) }",
     ] {
         let error = parse(source).unwrap_err();
         let start = source.rfind("print").unwrap();
@@ -478,7 +491,7 @@ fn rejects_unexpected_tokens_after_statements() {
     for (source, start, end) in [
         ("let x = 1 let y = 2", 10, 13),
         ("let x = y let z = 2", 10, 13),
-        ("if true {} print()", 11, 16),
+        ("if (true) {} print()", 13, 18),
         ("let x = 1 y", 10, 11),
         ("let x = y z", 10, 11),
         ("let x = y 1", 10, 11),
@@ -524,9 +537,9 @@ fn preserves_lexical_errors() {
 #[test]
 fn unterminated_blocks_report_a_standard_error_at_eof() {
     for source in [
-        "if true {",
-        "if true {} else {\r\n// missing brace",
-        "if true { if false {}\n",
+        "if (true) {",
+        "if (true) {} else {\r\n// missing brace",
+        "if (true) { if (false) {}\n",
     ] {
         let error = parse(source).unwrap_err();
         assert_eq!(error.span, Span::new(source.len(), source.len()));

@@ -32,6 +32,7 @@ fn all_examples_run_successfully() {
             );
 
             let expected = match path.file_name().unwrap().to_str().unwrap() {
+                "if_else.rill" => "greater\nnested\ndone\n",
                 "mixed_numeric_comparisons.rill" => concat!(
                     "true\ntrue\ntrue\ntrue\ntrue\nfalse\nfalse\ntrue\n",
                     "true\ntrue\ntrue\ntrue\ntrue\nfalse\n",

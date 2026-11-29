@@ -14,6 +14,8 @@ starting at zero.
 | `PUSH_STRING value` | `[] → [value]` | Push a string. |
 | `STORE_LOCAL slot` | `[value] → []` | Store the top value in a local slot. |
 | `LOAD_LOCAL slot` | `[] → [value]` | Push a copy of a local slot's value. |
+| `JUMP_IF_FALSE target` | `[bool] → []` | Pop the condition, jump if false, otherwise continue. |
+| `JUMP target` | `[] → []` | Continue at the target instruction. |
 | `EQUAL` | `[left, right] → [bool]` | Compare `left == right`. |
 | `NOT_EQUAL` | `[left, right] → [bool]` | Compare `left != right`. |
 | `GREATER_THAN` | `[left, right] → [bool]` | Compare `left > right`. |
@@ -31,8 +33,14 @@ mixed types are rejected at compile time and checked by the VM. Strings compare
 by content; floats use exact numeric comparisons. With NaN, `!=` returns true
 and the other comparison operators return false.
 
+Jump targets are absolute, zero-based instruction indices and must be strictly
+after the current instruction. A target equal to the instruction count ends
+execution; backward, self, and larger targets are invalid, even when a
+conditional jump would not be taken. Local slots are allocated for declarations
+in both branches and are not reused when a block ends.
+
 The VM reports invalid or uninitialized local slots, insufficient stack operands,
-and invalid comparison types. These errors preserve the failing instruction's
+invalid comparison types, non-boolean conditions, and invalid jump targets. These errors preserve the failing instruction's
 stack and locals and leave the instruction pointer unchanged.
 
 ## Example

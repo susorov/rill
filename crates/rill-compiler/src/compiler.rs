@@ -2,25 +2,30 @@
 //!
 //! Statements are compiled in source order. Local slots are numbered from
 //! zero and each declaration becomes visible after its initializer.
+//! Variables are visible until the end of their enclosing block.
 //! Equality accepts operands of the same type or two numeric operands.
+//! Ordering comparisons require numeric operands.
 //! Compilation stops at the first error and discards partial bytecode.
 
 use std::collections::HashMap;
 
 use rill_syntax::ast::{BinaryOperator, Expression, ExpressionKind, Program, Statement};
+use rill_syntax::span::Span;
 use rill_vm::bytecode::{Bytecode, Instruction};
 
 use crate::error::CompileError;
 
 /// Compile a syntax tree into owned bytecode, resolving names and checking types.
 ///
-/// Variables must be declared before use and cannot be redeclared.
+/// Variables must be declared before use. Redeclaration and shadowing
+/// of visible variables are prohibited.
 /// Each call starts with empty locals and preserves statement order.
 ///
 /// # Errors
 ///
 /// Returns the first [`CompileError`] for undefined or duplicate variables,
-/// invalid comparisons or exhausted local slots. Partial bytecode is discarded.
+/// invalid comparisons, non-boolean conditions or exhausted local slots.
+/// Partial bytecode is discarded.
 pub fn compile(program: &Program) -> Result<Bytecode, CompileError> {
     let mut compiler = Compiler {
         locals: HashMap::new(),
@@ -30,9 +35,7 @@ pub fn compile(program: &Program) -> Result<Bytecode, CompileError> {
         },
     };
 
-    for statement in &program.statements {
-        compiler.compile_statement(statement)?;
-    }
+    compiler.compile_block(&program.statements)?;
 
     Ok(compiler.bytecode)
 }
@@ -46,6 +49,12 @@ enum ExpressionType {
     String,
 }
 
+impl ExpressionType {
+    fn is_numeric(self) -> bool {
+        matches!(self, Self::Integer | Self::Float)
+    }
+}
+
 struct Local {
     slot: u32,
     value_type: ExpressionType,
@@ -57,47 +66,105 @@ struct Compiler {
 }
 
 impl Compiler {
+    fn compile_block(&mut self, statements: &[Statement]) -> Result<(), CompileError> {
+        for statement in statements {
+            self.compile_statement(statement)?;
+        }
+
+        // Drop block bindings, but retain their allocated slots in the bytecode.
+        for statement in statements {
+            if let Statement::Let { name, .. } = statement {
+                self.locals.remove(name);
+            }
+        }
+
+        Ok(())
+    }
+
     fn compile_statement(&mut self, statement: &Statement) -> Result<(), CompileError> {
         match statement {
-            Statement::Let { name, value, span } => {
-                if self.locals.contains_key(name) {
-                    return Err(CompileError {
-                        message: format!("variable '{name}' is already declared"),
-                        span: *span,
-                    });
-                }
+            Statement::Let { name, value, span } => self.compile_let_statement(name, value, *span),
 
-                let value_type = self.compile_expression(value)?;
+            Statement::Print { value, .. } => self.compile_print_statement(value.as_ref()),
 
-                let slot = self.bytecode.local_count;
+            Statement::If {
+                condition,
+                then_branch,
+                else_branch,
+                ..
+            } => self.compile_if_statement(condition, then_branch, else_branch.as_deref()),
+        }
+    }
 
-                self.bytecode.local_count = slot.checked_add(1).ok_or_else(|| CompileError {
-                    message: "too many local variables".to_owned(),
-                    span: *span,
-                })?;
+    fn compile_let_statement(
+        &mut self,
+        name: &str,
+        value: &Expression,
+        span: Span,
+    ) -> Result<(), CompileError> {
+        if self.locals.contains_key(name) {
+            return Err(CompileError {
+                message: format!("variable '{name}' is already declared"),
+                span,
+            });
+        }
 
-                self.bytecode
-                    .instructions
-                    .push(Instruction::StoreLocal(slot));
+        let value_type = self.compile_expression(value)?;
 
-                self.locals.insert(name.clone(), Local { slot, value_type });
-            }
+        let slot = self.bytecode.local_count;
 
-            Statement::Print { value, .. } => {
-                if let Some(value) = value {
-                    self.compile_expression(value)?;
-                    self.bytecode.instructions.push(Instruction::Print);
-                } else {
-                    self.bytecode.instructions.push(Instruction::PrintNewline);
-                }
-            }
+        self.bytecode.local_count = slot.checked_add(1).ok_or_else(|| CompileError {
+            message: "too many local variables".to_owned(),
+            span,
+        })?;
 
-            Statement::If { span, .. } => {
-                return Err(CompileError {
-                    message: "conditional statements are not supported by the compiler yet".into(),
-                    span: *span,
-                });
-            }
+        self.emit(Instruction::StoreLocal(slot));
+
+        self.locals
+            .insert(name.to_owned(), Local { slot, value_type });
+
+        Ok(())
+    }
+
+    fn compile_print_statement(&mut self, value: Option<&Expression>) -> Result<(), CompileError> {
+        if let Some(value) = value {
+            self.compile_expression(value)?;
+            self.emit(Instruction::Print);
+        } else {
+            self.emit(Instruction::PrintNewline);
+        }
+
+        Ok(())
+    }
+
+    fn compile_if_statement(
+        &mut self,
+        condition: &Expression,
+        then_branch: &[Statement],
+        else_branch: Option<&[Statement]>,
+    ) -> Result<(), CompileError> {
+        if self.compile_expression(condition)? != ExpressionType::Boolean {
+            return Err(CompileError {
+                message: "if condition must be a boolean".into(),
+                span: condition.span,
+            });
+        }
+
+        // Patch forward jump targets once the branch lengths are known.
+        let skip_then = self.emit(Instruction::JumpIfFalse(0));
+
+        self.compile_block(then_branch)?;
+
+        if let Some(else_branch) = else_branch {
+            let skip_else = self.emit(Instruction::Jump(0));
+
+            self.bytecode.instructions[skip_then] = Instruction::JumpIfFalse(self.position());
+
+            self.compile_block(else_branch)?;
+
+            self.bytecode.instructions[skip_else] = Instruction::Jump(self.position());
+        } else {
+            self.bytecode.instructions[skip_then] = Instruction::JumpIfFalse(self.position());
         }
 
         Ok(())
@@ -112,11 +179,11 @@ impl Compiler {
                 (Instruction::PushInteger(*value), ExpressionType::Integer)
             }
 
+            ExpressionKind::Float(value) => (Instruction::PushFloat(*value), ExpressionType::Float),
+
             ExpressionKind::Boolean(value) => {
                 (Instruction::PushBoolean(*value), ExpressionType::Boolean)
             }
-
-            ExpressionKind::Float(value) => (Instruction::PushFloat(*value), ExpressionType::Float),
 
             ExpressionKind::String(value) => (
                 Instruction::PushString(value.clone()),
@@ -137,69 +204,68 @@ impl Compiler {
                 operator,
                 right,
             } => {
-                let instruction = match operator {
-                    BinaryOperator::Equal => Instruction::Equal,
-                    BinaryOperator::NotEqual => Instruction::NotEqual,
-                    BinaryOperator::GreaterThan => Instruction::GreaterThan,
-                    BinaryOperator::GreaterThanOrEqual => Instruction::GreaterThanOrEqual,
-                    BinaryOperator::LessThan => Instruction::LessThan,
-                    BinaryOperator::LessThanOrEqual => Instruction::LessThanOrEqual,
-                };
-
-                let left_type = self.compile_expression(left)?;
-                let right_type = self.compile_expression(right)?;
-
-                let is_numeric = [left_type, right_type].iter().all(|operand_type| {
-                    matches!(
-                        operand_type,
-                        ExpressionType::Integer | ExpressionType::Float
-                    )
-                });
-
-                if left_type != right_type && !is_numeric {
-                    return Err(CompileError {
-                        message: format!(
-                            "cannot compare {left_type:?} with {right_type:?}: \
-                             operands must have the same type or both be numeric"
-                        ),
-                        span: expression.span,
-                    });
-                }
-
-                if *operator == BinaryOperator::LessThan && !is_numeric {
-                    return Err(CompileError {
-                        message: "'<' requires integer or float operands".to_owned(),
-                        span: expression.span,
-                    });
-                }
-
-                if *operator == BinaryOperator::GreaterThan && !is_numeric {
-                    return Err(CompileError {
-                        message: "'>' requires integer or float operands".to_owned(),
-                        span: expression.span,
-                    });
-                }
-
-                if *operator == BinaryOperator::GreaterThanOrEqual && !is_numeric {
-                    return Err(CompileError {
-                        message: "'>=' requires integer or float operands".to_owned(),
-                        span: expression.span,
-                    });
-                }
-
-                if *operator == BinaryOperator::LessThanOrEqual && !is_numeric {
-                    return Err(CompileError {
-                        message: "'<=' requires integer or float operands".to_owned(),
-                        span: expression.span,
-                    });
-                }
-
-                (instruction, ExpressionType::Boolean)
+                return self.compile_binary_expression(left, *operator, right, expression.span);
             }
         };
 
-        self.bytecode.instructions.push(instruction);
+        self.emit(instruction);
 
         Ok(value_type)
+    }
+
+    fn compile_binary_expression(
+        &mut self,
+        left: &Expression,
+        operator: BinaryOperator,
+        right: &Expression,
+        span: Span,
+    ) -> Result<ExpressionType, CompileError> {
+        let left_type = self.compile_expression(left)?;
+        let right_type = self.compile_expression(right)?;
+
+        let both_numeric = left_type.is_numeric() && right_type.is_numeric();
+
+        if left_type != right_type && !both_numeric {
+            return Err(CompileError {
+                message: format!(
+                    "cannot compare {left_type:?} with {right_type:?}: \
+                     operands must have the same type or both be numeric"
+                ),
+                span,
+            });
+        }
+
+        let (instruction, ordering_symbol) = match operator {
+            BinaryOperator::Equal => (Instruction::Equal, None),
+            BinaryOperator::NotEqual => (Instruction::NotEqual, None),
+            BinaryOperator::GreaterThan => (Instruction::GreaterThan, Some(">")),
+            BinaryOperator::GreaterThanOrEqual => (Instruction::GreaterThanOrEqual, Some(">=")),
+            BinaryOperator::LessThan => (Instruction::LessThan, Some("<")),
+            BinaryOperator::LessThanOrEqual => (Instruction::LessThanOrEqual, Some("<=")),
+        };
+
+        if let Some(symbol) = ordering_symbol
+            && !both_numeric
+        {
+            return Err(CompileError {
+                message: format!("'{symbol}' requires integer or float operands"),
+                span,
+            });
+        }
+
+        self.emit(instruction);
+
+        Ok(ExpressionType::Boolean)
+    }
+
+    /// Returns the index at which the next instruction will be emitted.
+    fn position(&self) -> usize {
+        self.bytecode.instructions.len()
+    }
+
+    fn emit(&mut self, instruction: Instruction) -> usize {
+        let index = self.position();
+        self.bytecode.instructions.push(instruction);
+        index
     }
 }

@@ -16,6 +16,10 @@ pub enum VmError {
     StackUnderflow,
     /// Comparison operands have unsupported types.
     TypeMismatch,
+    /// A conditional jump's operand is not a boolean.
+    InvalidCondition,
+    /// A jump target is not forward or exceeds the instruction count.
+    InvalidJumpTarget(usize),
 }
 
 impl fmt::Display for VmError {
@@ -26,6 +30,8 @@ impl fmt::Display for VmError {
                 write!(f, "uninitialized local slot {slot}")
             }
             Self::TypeMismatch => write!(f, "invalid operand types for comparison"),
+            Self::InvalidCondition => write!(f, "conditional jump requires a boolean"),
+            Self::InvalidJumpTarget(target) => write!(f, "invalid jump target {target}"),
             Self::StackUnderflow => write!(f, "operand stack underflow"),
         }
     }
@@ -82,6 +88,7 @@ impl<'a> Vm<'a> {
     /// Panics if writing to stdout fails.
     pub fn run(&mut self) -> Result<(), VmError> {
         while let Some(instruction) = self.bytecode.instructions.get(self.instruction_pointer) {
+            let mut next = self.instruction_pointer + 1;
             match instruction {
                 Instruction::PushInteger(value) => {
                     self.stack.push(Value::Integer(*value));
@@ -107,6 +114,19 @@ impl<'a> Vm<'a> {
                         .ok_or(VmError::UninitializedLocal(*slot))?;
                     self.stack.push(value);
                 }
+                Instruction::JumpIfFalse(target) => {
+                    let target = self.jump_target(*target)?;
+                    let Value::Boolean(condition) =
+                        self.stack.last().ok_or(VmError::StackUnderflow)?
+                    else {
+                        return Err(VmError::InvalidCondition);
+                    };
+                    if !condition {
+                        next = target;
+                    }
+                    self.stack.pop();
+                }
+                Instruction::Jump(target) => next = self.jump_target(*target)?,
                 Instruction::Equal => {
                     self.binary(|left, right| Ok(Value::Boolean(equal(left, right)?)))?;
                 }
@@ -144,10 +164,17 @@ impl<'a> Vm<'a> {
                 }
             }
 
-            self.instruction_pointer += 1;
+            self.instruction_pointer = next;
         }
 
         Ok(())
+    }
+
+    fn jump_target(&self, target: usize) -> Result<usize, VmError> {
+        if target <= self.instruction_pointer || target > self.bytecode.instructions.len() {
+            return Err(VmError::InvalidJumpTarget(target));
+        }
+        Ok(target)
     }
 
     fn binary(

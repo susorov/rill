@@ -140,7 +140,15 @@ impl<'a> Parser<'a> {
     fn parse_if_statement(&mut self) -> Result<Statement, ParseError> {
         let start = self.bump().span.start;
 
+        self.expect(
+            TokenKind::Delimiter(Delimiter::LeftParenthesis),
+            "expected '('",
+        )?;
         let condition = self.parse_expression()?;
+        self.expect(
+            TokenKind::Delimiter(Delimiter::RightParenthesis),
+            "expected ')'",
+        )?;
         let (then_branch, then_end) = self.parse_block()?;
 
         // A newline after the block separates statements unless an `else` follows.
