@@ -196,7 +196,7 @@ fn rejects_float_overflow_with_literal_span() {
 
 #[test]
 fn parses_string_declarations_with_source_spans() {
-    for text in ["", "hello world", "// not a comment", "true (42)"] {
+    for text in ["", "hello world", "// not a comment", "true (42)", "é🙂"] {
         let prefix = "let text = ";
         let source = format!("{prefix}\"{text}\"");
 
@@ -519,6 +519,20 @@ fn preserves_lexical_errors() {
 
     assert_eq!(error.message, "unexpected character '@'");
     assert_eq!(error.span, Span::new(8, 9));
+}
+
+#[test]
+fn unterminated_blocks_report_a_standard_error_at_eof() {
+    for source in [
+        "if true {",
+        "if true {} else {\r\n// missing brace",
+        "if true { if false {}\n",
+    ] {
+        let error = parse(source).unwrap_err();
+        assert_eq!(error.span, Span::new(source.len(), source.len()));
+        let diagnostic: &dyn std::error::Error = &error;
+        assert_eq!(diagnostic.to_string(), "expected '}'");
+    }
 }
 
 #[test]

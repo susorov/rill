@@ -3,6 +3,8 @@
 //! Builds owned syntax trees for declarations, print calls, and conditionals.
 //! Name resolution and type checking are left to the compiler.
 
+use std::fmt;
+
 use crate::ast::{BinaryOperator, Expression, ExpressionKind, Program, Statement};
 use crate::lexer::{LexError, tokenize};
 use crate::span::Span;
@@ -17,6 +19,14 @@ pub struct ParseError {
     /// Lexical errors retain the lexer's span.
     pub span: Span,
 }
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for ParseError {}
 
 impl From<LexError> for ParseError {
     fn from(error: LexError) -> Self {
@@ -66,12 +76,10 @@ impl<'a> Parser<'a> {
         let mut statements = Vec::new();
 
         loop {
-            let next = self.next_non_newline_pos();
-            let has_separator = next > self.pos;
-            self.pos = next;
+            let has_separator = self.at(TokenKind::Newline);
+            self.pos = self.next_non_newline_pos();
 
-            let kind = self.current().kind;
-            if kind == end || kind == TokenKind::Eof {
+            if self.at(end) || self.at(TokenKind::Eof) {
                 return Ok(statements);
             }
             if !statements.is_empty() && !has_separator {
@@ -94,12 +102,9 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_let_statement(&mut self) -> Result<Statement, ParseError> {
-        let start = self
-            .expect(TokenKind::Keyword(Keyword::Let), "expected 'let'")?
-            .span
-            .start;
+        let start = self.bump().span.start;
         let name = self.expect(TokenKind::Identifier, "expected an identifier")?;
-        let name = self.source[name.span.start..name.span.end].to_owned();
+        let name = self.lexeme(name).to_owned();
 
         self.expect(TokenKind::Operator(Operator::Assign), "expected '='")?;
 
@@ -110,29 +115,21 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_print_statement(&mut self) -> Result<Statement, ParseError> {
-        let start = self
-            .expect(TokenKind::Keyword(Keyword::Print), "expected 'print'")?
-            .span
-            .start;
+        let start = self.bump().span.start;
 
         self.expect(
             TokenKind::Delimiter(Delimiter::LeftParenthesis),
             "expected '('",
         )?;
 
-        let value = if self.current().kind == TokenKind::Delimiter(Delimiter::RightParenthesis) {
+        let right_paren = TokenKind::Delimiter(Delimiter::RightParenthesis);
+        let value = if self.at(right_paren) {
             None
         } else {
             Some(self.parse_expression()?)
         };
 
-        let end = self
-            .expect(
-                TokenKind::Delimiter(Delimiter::RightParenthesis),
-                "expected ')'",
-            )?
-            .span
-            .end;
+        let end = self.expect(right_paren, "expected ')'")?.span.end;
 
         Ok(Statement::Print {
             value,
@@ -141,17 +138,16 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_if_statement(&mut self) -> Result<Statement, ParseError> {
-        let start = self
-            .expect(TokenKind::Keyword(Keyword::If), "expected 'if'")?
-            .span
-            .start;
+        let start = self.bump().span.start;
 
         let condition = self.parse_expression()?;
         let (then_branch, then_end) = self.parse_block()?;
 
+        // A newline after the block separates statements unless an `else` follows.
         let next = self.next_non_newline_pos();
         let (else_branch, end) = if self.tokens[next].kind == TokenKind::Keyword(Keyword::Else) {
-            self.pos = next + 1;
+            self.pos = next;
+            self.bump();
 
             let (statements, end) = self.parse_block()?;
             (Some(statements), end)
@@ -196,7 +192,7 @@ impl<'a> Parser<'a> {
             _ => return Ok(left),
         };
 
-        self.pos += 1;
+        self.bump();
 
         let right = self.parse_primary()?;
         let span = Span::new(left.span.start, right.span.end);
@@ -213,71 +209,54 @@ impl<'a> Parser<'a> {
 
     fn parse_primary(&mut self) -> Result<Expression, ParseError> {
         let token = self.current();
+        let text = self.lexeme(token);
 
         let kind = match token.kind {
             TokenKind::Literal(LiteralKind::Integer) => {
-                let value = self.source[token.span.start..token.span.end]
+                let value = text
                     .parse::<i64>()
-                    .map_err(|_| ParseError {
-                        message: "integer literal is out of range for i64".into(),
-                        span: token.span,
-                    })?;
-
+                    .map_err(|_| self.error("integer literal is out of range for i64"))?;
                 ExpressionKind::Integer(value)
             }
-
-            TokenKind::Literal(LiteralKind::Float) => {
-                let value = self.source[token.span.start..token.span.end]
-                    .parse::<f64>()
-                    .map_err(|_| ParseError {
-                        message: "float literal is out of range for f64".into(),
-                        span: token.span,
-                    })?;
-
-                if !value.is_finite() {
-                    return Err(ParseError {
-                        message: "float literal is out of range for f64".into(),
-                        span: token.span,
-                    });
-                }
-
-                ExpressionKind::Float(value)
-            }
-
+            TokenKind::Literal(LiteralKind::Float) => match text.parse::<f64>() {
+                Ok(value) if value.is_finite() => ExpressionKind::Float(value),
+                _ => return Err(self.error("float literal is out of range for f64")),
+            },
             TokenKind::Literal(LiteralKind::Boolean) => {
-                let value = self.source[token.span.start..token.span.end]
+                let value = text
                     .parse::<bool>()
-                    .map_err(|_| ParseError {
-                        message: "bool literal should be true or false".into(),
-                        span: token.span,
-                    })?;
-
+                    .map_err(|_| self.error("bool literal should be true or false"))?;
                 ExpressionKind::Boolean(value)
             }
-
             TokenKind::Literal(LiteralKind::String) => {
-                let value = self.source[token.span.start + 1..token.span.end - 1].to_owned();
-
-                ExpressionKind::String(value)
+                ExpressionKind::String(text[1..text.len() - 1].to_owned())
             }
-
-            TokenKind::Identifier => {
-                let name = self.source[token.span.start..token.span.end].to_owned();
-
-                ExpressionKind::Identifier(name)
-            }
-
+            TokenKind::Identifier => ExpressionKind::Identifier(text.to_owned()),
             _ => return Err(self.error("expected an expression")),
         };
 
-        let span = token.span;
-        self.pos += 1;
-
-        Ok(Expression { kind, span })
+        self.bump();
+        Ok(Expression {
+            kind,
+            span: token.span,
+        })
     }
 
     fn current(&self) -> &'a Token {
         self.tokens.get(self.pos).expect("lexer always appends EOF")
+    }
+
+    fn at(&self, kind: TokenKind) -> bool {
+        self.current().kind == kind
+    }
+
+    /// EOF stays current so repeated reads can report its zero-width span.
+    fn bump(&mut self) -> &'a Token {
+        let token = self.current();
+        if token.kind != TokenKind::Eof {
+            self.pos += 1;
+        }
+        token
     }
 
     fn next_non_newline_pos(&self) -> usize {
@@ -289,13 +268,14 @@ impl<'a> Parser<'a> {
     }
 
     fn expect(&mut self, kind: TokenKind, message: &str) -> Result<&'a Token, ParseError> {
-        let token = self.current();
-        if token.kind != kind {
+        if !self.at(kind) {
             return Err(self.error(message));
         }
+        Ok(self.bump())
+    }
 
-        self.pos += 1;
-        Ok(token)
+    fn lexeme(&self, token: &Token) -> &'a str {
+        &self.source[token.span.start..token.span.end]
     }
 
     fn error(&self, message: &str) -> ParseError {
