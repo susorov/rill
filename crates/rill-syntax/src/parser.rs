@@ -216,19 +216,41 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_primary(&mut self) -> Result<Expression, ParseError> {
+        let start = self.current().span.start;
+        if self.at(TokenKind::Operator(Operator::Minus)) {
+            let minus = self.bump();
+            if self.current().span.start != minus.span.end
+                || !matches!(
+                    self.current().kind,
+                    TokenKind::Literal(LiteralKind::Integer | LiteralKind::Float)
+                )
+            {
+                return Err(ParseError {
+                    message: "expected a numeric literal immediately after '-'".into(),
+                    span: minus.span,
+                });
+            }
+        }
         let token = self.current();
-        let text = self.lexeme(token);
+        let span = Span::new(start, token.span.end);
+        let text = &self.source[span.start..span.end];
 
         let kind = match token.kind {
             TokenKind::Literal(LiteralKind::Integer) => {
-                let value = text
-                    .parse::<i64>()
-                    .map_err(|_| self.error("integer literal is out of range for i64"))?;
+                let value = text.parse::<i64>().map_err(|_| ParseError {
+                    message: "integer literal is out of range for i64".into(),
+                    span,
+                })?;
                 ExpressionKind::Integer(value)
             }
             TokenKind::Literal(LiteralKind::Float) => match text.parse::<f64>() {
                 Ok(value) if value.is_finite() => ExpressionKind::Float(value),
-                _ => return Err(self.error("float literal is out of range for f64")),
+                _ => {
+                    return Err(ParseError {
+                        message: "float literal is out of range for f64".into(),
+                        span,
+                    });
+                }
             },
             TokenKind::Literal(LiteralKind::Boolean) => {
                 let value = text
@@ -244,10 +266,7 @@ impl<'a> Parser<'a> {
         };
 
         self.bump();
-        Ok(Expression {
-            kind,
-            span: token.span,
-        })
+        Ok(Expression { kind, span })
     }
 
     fn current(&self) -> &'a Token {

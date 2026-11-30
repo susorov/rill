@@ -94,17 +94,25 @@ fn tokenizes_float_literals_with_spans() {
             let source = format!("{literal}{suffix}");
             let tokens = tokenize(&source).unwrap();
 
-            assert_eq!(tokens[0].kind, TokenKind::Literal(LiteralKind::Float));
-            assert_eq!(tokens[0].span, Span::new(0, literal.len()));
+            let sign = usize::from(literal.starts_with('-'));
+            if sign == 1 {
+                assert_eq!(tokens[0].kind, TokenKind::Operator(Operator::Minus));
+                assert_eq!(tokens[0].span, Span::new(0, 1));
+            }
+            assert_eq!(tokens[sign].kind, TokenKind::Literal(LiteralKind::Float));
+            assert_eq!(tokens[sign].span, Span::new(sign, literal.len()));
             if suffix.is_empty() {
-                assert_eq!(tokens.len(), 2);
+                assert_eq!(tokens.len(), 2 + sign);
             } else {
-                assert_eq!(tokens.len(), 3);
+                assert_eq!(tokens.len(), 3 + sign);
                 assert_eq!(
-                    tokens[1].kind,
+                    tokens[sign + 1].kind,
                     TokenKind::Delimiter(Delimiter::RightParenthesis)
                 );
-                assert_eq!(tokens[1].span, Span::new(literal.len(), source.len()));
+                assert_eq!(
+                    tokens[sign + 1].span,
+                    Span::new(literal.len(), source.len())
+                );
             }
             let eof = tokens.last().unwrap();
             assert_eq!(eof.kind, TokenKind::Eof);
@@ -122,7 +130,7 @@ fn rejects_decimal_points_without_a_following_digit() {
             tokenize(&source).unwrap_err(),
             LexError {
                 kind: LexErrorKind::ExpectedDigitAfterDecimalPoint,
-                span: Span::new(8, 8 + end),
+                span: Span::new(8 + usize::from(literal.starts_with('-')), 8 + end),
             }
         );
     }
@@ -139,11 +147,14 @@ fn tokenizes_mixed_positive_and_negative_integers_with_spans() {
             .collect::<Vec<_>>(),
         vec![
             (TokenKind::Literal(LiteralKind::Integer), Span::new(0, 1)),
-            (TokenKind::Literal(LiteralKind::Integer), Span::new(2, 4)),
+            (TokenKind::Operator(Operator::Minus), Span::new(2, 3)),
+            (TokenKind::Literal(LiteralKind::Integer), Span::new(3, 4)),
             (TokenKind::Literal(LiteralKind::Integer), Span::new(5, 6)),
-            (TokenKind::Literal(LiteralKind::Integer), Span::new(7, 9)),
+            (TokenKind::Operator(Operator::Minus), Span::new(7, 8)),
+            (TokenKind::Literal(LiteralKind::Integer), Span::new(8, 9)),
             (TokenKind::Literal(LiteralKind::Integer), Span::new(10, 12)),
-            (TokenKind::Literal(LiteralKind::Integer), Span::new(13, 16)),
+            (TokenKind::Operator(Operator::Minus), Span::new(13, 14)),
+            (TokenKind::Literal(LiteralKind::Integer), Span::new(14, 16)),
             (TokenKind::Eof, Span::new(16, 16)),
         ]
     );
@@ -155,26 +166,22 @@ fn tokenizes_negative_integer_literals() {
         let source = format!("let x = {literal}");
         let tokens = tokenize(&source).unwrap();
 
-        assert_eq!(tokens.len(), 5);
-        assert_eq!(tokens[3].kind, TokenKind::Literal(LiteralKind::Integer));
-        assert_eq!(tokens[3].span, Span::new(8, source.len()));
-        assert_eq!(tokens[4].kind, TokenKind::Eof);
-        assert_eq!(tokens[4].span, Span::new(source.len(), source.len()));
+        assert_eq!(tokens.len(), 6);
+        assert_eq!(tokens[3].kind, TokenKind::Operator(Operator::Minus));
+        assert_eq!(tokens[3].span, Span::new(8, 9));
+        assert_eq!(tokens[4].kind, TokenKind::Literal(LiteralKind::Integer));
+        assert_eq!(tokens[4].span, Span::new(9, source.len()));
+        assert_eq!(tokens[5].kind, TokenKind::Eof);
+        assert_eq!(tokens[5].span, Span::new(source.len(), source.len()));
     }
 }
 
 #[test]
-fn rejects_minus_without_an_immediate_digit() {
-    for value in ["-", "-name", "- 42", "-\n42", "--42"] {
-        let source = format!("let x = {value}");
-
-        assert_eq!(
-            tokenize(&source).unwrap_err(),
-            LexError {
-                kind: LexErrorKind::UnexpectedCharacter('-'),
-                span: Span::new(8, 9),
-            }
-        );
+fn tokenizes_minus_independently_of_the_following_token() {
+    for source in ["-", "-name", "- 42", "-\n42", "--42"] {
+        let tokens = tokenize(source).unwrap();
+        assert_eq!(tokens[0].kind, TokenKind::Operator(Operator::Minus));
+        assert_eq!(tokens[0].span, Span::new(0, 1));
     }
 }
 

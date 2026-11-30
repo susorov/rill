@@ -2,8 +2,8 @@
 //!
 //! Spans are half-open UTF-8 byte ranges. Identifiers are ASCII-only;
 //! strings may contain Unicode, but have no escape processing and cannot
-//! contain raw newlines. A minus immediately followed by a digit is part
-//! of a numeric literal. A decimal point must be followed by a digit.
+//! contain raw newlines. Minus signs are separate tokens. The parser handles
+//! negative literals. A decimal point must be followed by a digit.
 //! Spaces, tabs and `//` comments are ignored; LF, CRLF and CR produce
 //! newline tokens. Tokenization stops at the first error. On success,
 //! exactly one zero-width EOF token is appended.
@@ -124,8 +124,9 @@ impl<'a> Lexer<'a> {
                 b'<' => self.scan_operator(Operator::LessThan, Operator::LessThanOrEqual),
                 b'"' => self.scan_string(start)?,
                 b'0'..=b'9' => self.scan_number(start)?,
-                b'-' if self.peek_next().is_some_and(|b| b.is_ascii_digit()) => {
-                    self.scan_number(start)?
+                b'-' => {
+                    self.advance();
+                    TokenKind::Operator(Operator::Minus)
                 }
                 b'a'..=b'z' | b'A'..=b'Z' | b'_' => self.scan_identifier(start),
                 _ => return Err(self.unexpected_character()),
@@ -206,7 +207,6 @@ impl<'a> Lexer<'a> {
     }
 
     fn scan_number(&mut self, start: usize) -> Result<TokenKind, LexError> {
-        self.consume_if(b'-');
         self.scan_digits();
 
         let kind = if self.consume_if(b'.') {

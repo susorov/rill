@@ -49,9 +49,9 @@ pub enum Keyword {
 /// and checks numeric ranges.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LiteralKind {
-    /// Decimal digits with an optional leading minus sign.
+    /// Decimal digits; a leading minus is a separate token.
     Integer,
-    /// A decimal with digits on both sides of the point and an optional minus sign.
+    /// A decimal with digits on both sides of the point. A leading minus is separate.
     Float,
     /// `true` or `false`.
     Boolean,
@@ -62,6 +62,8 @@ pub enum LiteralKind {
 /// Operators supported by the language.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Operator {
+    /// Minus (`-`); currently used only for negative numeric literals.
+    Minus,
     /// Initializer assignment (`=`).
     Assign,
     /// Equality (`==`).
@@ -103,7 +105,7 @@ pub struct Token {
     ///
     /// Lexer-produced spans always point to valid character boundaries,
     /// so `&source[span.start..span.end]` returns the complete token text.
-    /// String spans include quotes; negative numbers include the minus sign.
+    /// String spans include quotes. Minus signs have their own spans.
     /// EOF has an empty span at the end of the source.
     pub span: Span,
 }
