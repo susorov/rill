@@ -16,7 +16,7 @@ pub enum TokenKind {
     Identifier,
     /// A literal whose value is read by the parser.
     Literal(LiteralKind),
-    /// An assignment or comparison operator.
+    /// An assignment, arithmetic, or comparison operator.
     Operator(Operator),
     /// An opening or closing parenthesis or brace.
     Delimiter(Delimiter),
@@ -62,8 +62,14 @@ pub enum LiteralKind {
 /// Operators supported by the language.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Operator {
+    /// Plus (`+`).
+    Plus,
     /// Minus (`-`); currently used only for negative numeric literals.
     Minus,
+    /// Star (`*`).
+    Star,
+    /// Slash (`/`).
+    Slash,
     /// Initializer assignment (`=`).
     Assign,
     /// Equality (`==`).

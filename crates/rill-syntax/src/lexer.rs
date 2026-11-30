@@ -124,9 +124,21 @@ impl<'a> Lexer<'a> {
                 b'<' => self.scan_operator(Operator::LessThan, Operator::LessThanOrEqual),
                 b'"' => self.scan_string(start)?,
                 b'0'..=b'9' => self.scan_number(start)?,
+                b'+' => {
+                    self.advance();
+                    TokenKind::Operator(Operator::Plus)
+                }
                 b'-' => {
                     self.advance();
                     TokenKind::Operator(Operator::Minus)
+                }
+                b'*' => {
+                    self.advance();
+                    TokenKind::Operator(Operator::Star)
+                }
+                b'/' => {
+                    self.advance();
+                    TokenKind::Operator(Operator::Slash)
                 }
                 b'a'..=b'z' | b'A'..=b'Z' | b'_' => self.scan_identifier(start),
                 _ => return Err(self.unexpected_character()),

@@ -287,15 +287,30 @@ fn preserves_newlines_and_byte_offsets_after_comments() {
 }
 
 #[test]
-fn rejects_slashes_that_do_not_start_line_comments() {
-    for source in ["/", "/ /", "/* comment */", "let x = 42 / 2"] {
-        let start = source.find('/').unwrap();
+fn tokenizes_arithmetic_symbols_without_consuming_comments() {
+    for (symbol, operator) in [
+        ("+", Operator::Plus),
+        ("-", Operator::Minus),
+        ("*", Operator::Star),
+        ("/", Operator::Slash),
+    ] {
+        let source = format!("1{symbol}2 // ignored + - * /\n");
+        let tokens = tokenize(&source).unwrap();
         assert_eq!(
-            tokenize(source).unwrap_err(),
-            LexError {
-                kind: LexErrorKind::UnexpectedCharacter('/'),
-                span: Span::new(start, start + 1),
-            }
+            tokens
+                .iter()
+                .map(|token| (token.kind, token.span))
+                .collect::<Vec<_>>(),
+            vec![
+                (TokenKind::Literal(LiteralKind::Integer), Span::new(0, 1)),
+                (TokenKind::Operator(operator), Span::new(1, 2)),
+                (TokenKind::Literal(LiteralKind::Integer), Span::new(2, 3)),
+                (
+                    TokenKind::Newline,
+                    Span::new(source.len() - 1, source.len())
+                ),
+                (TokenKind::Eof, Span::new(source.len(), source.len())),
+            ]
         );
     }
 }
