@@ -724,6 +724,25 @@ fn parses_arithmetic_with_precedence_and_left_associativity() {
 }
 
 #[test]
+fn parentheses_override_arithmetic_precedence() {
+    let source = "print((1 + 2) * 3)";
+    let program = parse(source).unwrap();
+    let Statement::Print {
+        value: Some(value), ..
+    } = &program.statements[0]
+    else {
+        panic!("expected print expression");
+    };
+
+    let (sum, three) = binary_operands(value, BinaryOperator::Multiply);
+    let (one, two) = binary_operands(sum, BinaryOperator::Add);
+    assert_integer(one, 1);
+    assert_integer(two, 2);
+    assert_integer(three, 3);
+    assert_eq!(&source[sum.span.start..sum.span.end], "(1 + 2)");
+}
+
+#[test]
 fn parses_arithmetic_inside_comparisons_and_preserves_negative_literals() {
     let source = "let result = -1--2 * 3 <= 5+1";
     let program = parse(source).unwrap();
@@ -758,6 +777,7 @@ fn rejects_incomplete_arithmetic_expressions() {
         "print(*1)",
         "print(1+)",
         "print(1/*2)",
+        "print((1+2)",
         "let value = 1 /",
     ] {
         assert!(parse(source).is_err(), "{source}");

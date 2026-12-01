@@ -223,6 +223,20 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_primary(&mut self) -> Result<Expression, ParseError> {
+        if self.at(TokenKind::Delimiter(Delimiter::LeftParenthesis)) {
+            let start = self.bump().span.start;
+            let mut expression = self.parse_expression()?;
+            let end = self
+                .expect(
+                    TokenKind::Delimiter(Delimiter::RightParenthesis),
+                    "expected ')'",
+                )?
+                .span
+                .end;
+            expression.span = Span::new(start, end);
+            return Ok(expression);
+        }
+
         let start = self.current().span.start;
         if self.at(TokenKind::Operator(Operator::Minus)) {
             let minus = self.bump();

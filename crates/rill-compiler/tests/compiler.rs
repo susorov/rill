@@ -10,19 +10,19 @@ use rill_vm::bytecode::{Bytecode, Instruction};
 
 #[test]
 fn compiles_arithmetic_and_infers_numeric_results() {
-    let source = "let a = 1 + 2 * 3
+    let source = "let a = (1 + 2) * 3
 let b = a / 2 - 1
 let c = b + 0.5
-print(c == 2.5)";
+print(c == 3.5)";
     assert_eq!(
         compile(&parse(source).unwrap()).unwrap(),
         Bytecode {
             instructions: vec![
                 PushInteger(1),
                 PushInteger(2),
+                Instruction::Add,
                 PushInteger(3),
                 Instruction::Multiply,
-                Instruction::Add,
                 StoreLocal(0),
                 LoadLocal(0),
                 PushInteger(2),
@@ -35,7 +35,7 @@ print(c == 2.5)";
                 Instruction::Add,
                 StoreLocal(2),
                 LoadLocal(2),
-                PushFloat(2.5),
+                PushFloat(3.5),
                 Instruction::Equal,
                 Instruction::Print,
             ],

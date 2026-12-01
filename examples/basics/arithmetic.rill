@@ -1,4 +1,4 @@
-let base = 1 + 2 * 3
+let base = (1 + 2) * 3
 let half = base / 2
 let adjusted = half + 0.5
 
