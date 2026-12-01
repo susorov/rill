@@ -23,7 +23,7 @@ Rill supports four data types:
 - `bool` - `true` or `false`
 - `string` - text enclosed in double quotes
 
-Numeric overflow is rejected. Numbers cannot contain spaces.
+Numeric literal overflow is rejected. Numbers cannot contain spaces.
 
 ## Variables
 
