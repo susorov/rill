@@ -188,31 +188,38 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_expression(&mut self) -> Result<Expression, ParseError> {
-        let left = self.parse_primary()?;
+        let left = self.parse_arithmetic_expression(0)?;
 
         let operator = match self.current().kind {
-            TokenKind::Operator(Operator::Equal) => BinaryOperator::Equal,
-            TokenKind::Operator(Operator::NotEqual) => BinaryOperator::NotEqual,
-            TokenKind::Operator(Operator::GreaterThan) => BinaryOperator::GreaterThan,
-            TokenKind::Operator(Operator::GreaterThanOrEqual) => BinaryOperator::GreaterThanOrEqual,
-            TokenKind::Operator(Operator::LessThan) => BinaryOperator::LessThan,
-            TokenKind::Operator(Operator::LessThanOrEqual) => BinaryOperator::LessThanOrEqual,
-            _ => return Ok(left),
+            TokenKind::Operator(operator) => comparison_operator(operator),
+            _ => None,
+        };
+        let Some(operator) = operator else {
+            return Ok(left);
         };
 
         self.bump();
+        let right = self.parse_arithmetic_expression(0)?;
+        Ok(binary_expression(left, operator, right))
+    }
 
-        let right = self.parse_primary()?;
-        let span = Span::new(left.span.start, right.span.end);
+    fn parse_arithmetic_expression(
+        &mut self,
+        minimum_precedence: u8,
+    ) -> Result<Expression, ParseError> {
+        let mut left = self.parse_primary()?;
 
-        Ok(Expression {
-            kind: ExpressionKind::Binary {
-                left: Box::new(left),
-                operator,
-                right: Box::new(right),
-            },
-            span,
-        })
+        while let Some((operator, precedence)) = arithmetic_operator(self.current().kind) {
+            if precedence < minimum_precedence {
+                break;
+            }
+
+            self.bump();
+            let right = self.parse_arithmetic_expression(precedence + 1)?;
+            left = binary_expression(left, operator, right);
+        }
+
+        Ok(left)
     }
 
     fn parse_primary(&mut self) -> Result<Expression, ParseError> {
@@ -310,5 +317,39 @@ impl<'a> Parser<'a> {
             message: message.to_owned(),
             span: self.current().span,
         }
+    }
+}
+
+fn arithmetic_operator(kind: TokenKind) -> Option<(BinaryOperator, u8)> {
+    match kind {
+        TokenKind::Operator(Operator::Plus) => Some((BinaryOperator::Add, 1)),
+        TokenKind::Operator(Operator::Minus) => Some((BinaryOperator::Subtract, 1)),
+        TokenKind::Operator(Operator::Star) => Some((BinaryOperator::Multiply, 2)),
+        TokenKind::Operator(Operator::Slash) => Some((BinaryOperator::Divide, 2)),
+        _ => None,
+    }
+}
+
+fn comparison_operator(operator: Operator) -> Option<BinaryOperator> {
+    match operator {
+        Operator::Equal => Some(BinaryOperator::Equal),
+        Operator::NotEqual => Some(BinaryOperator::NotEqual),
+        Operator::GreaterThan => Some(BinaryOperator::GreaterThan),
+        Operator::GreaterThanOrEqual => Some(BinaryOperator::GreaterThanOrEqual),
+        Operator::LessThan => Some(BinaryOperator::LessThan),
+        Operator::LessThanOrEqual => Some(BinaryOperator::LessThanOrEqual),
+        _ => None,
+    }
+}
+
+fn binary_expression(left: Expression, operator: BinaryOperator, right: Expression) -> Expression {
+    let span = Span::new(left.span.start, right.span.end);
+    Expression {
+        kind: ExpressionKind::Binary {
+            left: Box::new(left),
+            operator,
+            right: Box::new(right),
+        },
+        span,
     }
 }

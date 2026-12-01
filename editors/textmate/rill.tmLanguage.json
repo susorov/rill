@@ -22,6 +22,10 @@
       "match": "==|!=|>=|<=|>|<"
     },
     {
+      "name": "keyword.operator.arithmetic.rill",
+      "match": "[+*/-]"
+    },
+    {
       "name": "constant.language.boolean.rill",
       "match": "\\b(?:true|false)\\b"
     },

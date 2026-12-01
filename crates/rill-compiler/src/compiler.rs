@@ -236,6 +236,15 @@ impl Compiler {
         }
 
         let (instruction, ordering_symbol) = match operator {
+            BinaryOperator::Add
+            | BinaryOperator::Subtract
+            | BinaryOperator::Multiply
+            | BinaryOperator::Divide => {
+                return Err(CompileError {
+                    message: "arithmetic expressions are not supported by the compiler yet".into(),
+                    span,
+                });
+            }
             BinaryOperator::Equal => (Instruction::Equal, None),
             BinaryOperator::NotEqual => (Instruction::NotEqual, None),
             BinaryOperator::GreaterThan => (Instruction::GreaterThan, Some(">")),

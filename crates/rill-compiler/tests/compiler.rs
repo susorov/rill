@@ -9,6 +9,23 @@ use rill_vm::bytecode::Instruction::{
 use rill_vm::bytecode::{Bytecode, Instruction};
 
 #[test]
+fn reports_that_parsed_arithmetic_is_not_compiled_yet() {
+    for expression in ["1 + 2", "3 - 1", "2 * 4", "8 / 2", "1 + 2 == 3"] {
+        let source = format!("print({expression})");
+        let error = compile(&parse(&source).unwrap()).unwrap_err();
+        assert_eq!(
+            error.message,
+            "arithmetic expressions are not supported by the compiler yet"
+        );
+        assert!(
+            source[error.span.start..error.span.end]
+                .chars()
+                .any(|character| matches!(character, '+' | '-' | '*' | '/'))
+        );
+    }
+}
+
+#[test]
 fn rejects_invalid_conditions_and_branch_bindings() {
     for (source, message) in [
         ("if (1) {}", "if condition must be a boolean"),

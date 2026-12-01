@@ -65,20 +65,28 @@ pub enum ExpressionKind {
     String(String),
     /// A variable name resolved by the compiler.
     Identifier(String),
-    /// A comparison between two expressions.
+    /// A binary operation between two expressions.
     Binary {
         /// Left operand.
         left: Box<Expression>,
-        /// Comparison to perform.
+        /// Operation to perform.
         operator: BinaryOperator,
         /// Right operand.
         right: Box<Expression>,
     },
 }
 
-/// Comparison operators used in expressions.
+/// Binary operators used in expressions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinaryOperator {
+    /// Addition (`+`).
+    Add,
+    /// Subtraction (`-`).
+    Subtract,
+    /// Multiplication (`*`).
+    Multiply,
+    /// Division (`/`).
+    Divide,
     /// Equality (`==`).
     Equal,
     /// Inequality (`!=`).

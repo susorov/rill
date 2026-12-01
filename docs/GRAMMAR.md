@@ -105,8 +105,17 @@ full `i64` precision. Promotion does not change the types or values of variables
 
 Comparisons cannot be chained.
 
+## Arithmetic
+
+The parser recognizes `+`, `-`, `*`, and `/`. Multiplication and division bind
+more tightly than addition and subtraction, and operators at the same precedence
+are left-associative. Arithmetic execution is not yet supported by the compiler.
+
+Negative numeric literals remain supported. The sign must immediately precede
+the number, so `-1` is valid while `- 1` is not.
+
 ## Limitations
 
-Rill currently does not support other operators, general expression grouping, type annotations, loops, or variable reassignment.
+Rill currently does not support arithmetic execution, general expression grouping, type annotations, loops, or variable reassignment.
 
 Line endings can be LF, CRLF, or CR.

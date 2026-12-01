@@ -682,3 +682,104 @@ fn parses_not_equal_and_rejects_incomplete_comparisons() {
         assert!(parse(source).is_err(), "{source}");
     }
 }
+
+#[test]
+fn parses_arithmetic_with_precedence_and_left_associativity() {
+    let source = "print(1 + 2 * 3 - 8 / 4)";
+    let program = parse(source).unwrap();
+    let Statement::Print {
+        value: Some(value), ..
+    } = &program.statements[0]
+    else {
+        panic!("expected print expression");
+    };
+
+    let (sum, quotient) = binary_operands(value, BinaryOperator::Subtract);
+    let (one, product) = binary_operands(sum, BinaryOperator::Add);
+    let (two, three) = binary_operands(product, BinaryOperator::Multiply);
+    let (eight, four) = binary_operands(quotient, BinaryOperator::Divide);
+
+    assert_integer(one, 1);
+    assert_integer(two, 2);
+    assert_integer(three, 3);
+    assert_integer(eight, 8);
+    assert_integer(four, 4);
+    assert_eq!(
+        &source[value.span.start..value.span.end],
+        "1 + 2 * 3 - 8 / 4"
+    );
+
+    let program = parse("print(12 / 3 * 2)").unwrap();
+    let Statement::Print {
+        value: Some(value), ..
+    } = &program.statements[0]
+    else {
+        panic!("expected print expression");
+    };
+    let (quotient, two) = binary_operands(value, BinaryOperator::Multiply);
+    let (twelve, three) = binary_operands(quotient, BinaryOperator::Divide);
+    assert_integer(twelve, 12);
+    assert_integer(three, 3);
+    assert_integer(two, 2);
+}
+
+#[test]
+fn parses_arithmetic_inside_comparisons_and_preserves_negative_literals() {
+    let source = "let result = -1--2 * 3 <= 5+1";
+    let program = parse(source).unwrap();
+    let Statement::Let { value, .. } = &program.statements[0] else {
+        panic!("expected declaration");
+    };
+
+    let (difference, sum) = binary_operands(value, BinaryOperator::LessThanOrEqual);
+    let (negative_one, product) = binary_operands(difference, BinaryOperator::Subtract);
+    let (negative_two, three) = binary_operands(product, BinaryOperator::Multiply);
+    let (five, one) = binary_operands(sum, BinaryOperator::Add);
+
+    assert_integer(negative_one, -1);
+    assert_integer(negative_two, -2);
+    assert_integer(three, 3);
+    assert_integer(five, 5);
+    assert_integer(one, 1);
+    assert_eq!(
+        &source[value.span.start..value.span.end],
+        "-1--2 * 3 <= 5+1"
+    );
+
+    for source in ["print(- 1)", "print(1 < 2 < 3)", "print(1 == 2 == true)"] {
+        assert!(parse(source).is_err(), "{source}");
+    }
+}
+
+#[test]
+fn rejects_incomplete_arithmetic_expressions() {
+    for source in [
+        "print(+1)",
+        "print(*1)",
+        "print(1+)",
+        "print(1/*2)",
+        "let value = 1 /",
+    ] {
+        assert!(parse(source).is_err(), "{source}");
+    }
+}
+
+fn binary_operands(
+    expression: &Expression,
+    expected: BinaryOperator,
+) -> (&Expression, &Expression) {
+    let ExpressionKind::Binary {
+        left,
+        operator,
+        right,
+    } = &expression.kind
+    else {
+        panic!("expected binary expression, got {expression:?}");
+    };
+    assert_eq!(*operator, expected);
+    (left, right)
+}
+
+fn assert_integer(expression: &Expression, expected: i64) {
+    assert_eq!(expression.kind, ExpressionKind::Integer(expected));
+}
