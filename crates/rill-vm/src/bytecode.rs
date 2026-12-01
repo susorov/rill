@@ -13,7 +13,8 @@ pub struct Bytecode {
 
 /// An operation on the VM's stack or local slots.
 ///
-/// Comparisons consume `[left, right]` and push a boolean.
+/// Binary operations consume `[left, right]` and push one result.
+/// Arithmetic requires numbers and preserves integers when both operands are integers.
 /// Equality accepts matching types or numeric pairs; ordering requires numbers.
 /// Mixed numeric pairs convert the integer to `f64`, which may round large values.
 /// With NaN, only `!=` returns true; other numeric comparisons return false.
@@ -40,6 +41,14 @@ pub enum Instruction {
     Print,
     /// Print an empty line.
     PrintNewline,
+    /// Add two numbers.
+    Add,
+    /// Subtract the right number from the left number.
+    Subtract,
+    /// Multiply two numbers.
+    Multiply,
+    /// Divide the left number by the right number.
+    Divide,
     /// Compare `left == right`.
     Equal,
     /// Compare `left != right`.
@@ -65,6 +74,10 @@ impl fmt::Display for Instruction {
             Self::LoadLocal(slot) => write!(f, "LOAD_LOCAL {slot}"),
             Self::JumpIfFalse(target) => write!(f, "JUMP_IF_FALSE {target}"),
             Self::Jump(target) => write!(f, "JUMP {target}"),
+            Self::Add => write!(f, "ADD"),
+            Self::Subtract => write!(f, "SUBTRACT"),
+            Self::Multiply => write!(f, "MULTIPLY"),
+            Self::Divide => write!(f, "DIVIDE"),
             Self::NotEqual => write!(f, "NOT_EQUAL"),
             Self::Equal => write!(f, "EQUAL"),
             Self::GreaterThan => write!(f, "GREATER_THAN"),

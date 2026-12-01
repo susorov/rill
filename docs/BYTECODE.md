@@ -16,6 +16,10 @@ starting at zero.
 | `LOAD_LOCAL slot` | `[] → [value]` | Push a copy of a local slot's value. |
 | `JUMP_IF_FALSE target` | `[bool] → []` | Pop the condition, jump if false, otherwise continue. |
 | `JUMP target` | `[] → []` | Continue at the target instruction. |
+| `ADD` | `[left, right] → [result]` | Add two numbers. |
+| `SUBTRACT` | `[left, right] → [result]` | Subtract `right` from `left`. |
+| `MULTIPLY` | `[left, right] → [result]` | Multiply two numbers. |
+| `DIVIDE` | `[left, right] → [result]` | Divide `left` by `right`. |
 | `EQUAL` | `[left, right] → [bool]` | Compare `left == right`. |
 | `NOT_EQUAL` | `[left, right] → [bool]` | Compare `left != right`. |
 | `GREATER_THAN` | `[left, right] → [bool]` | Compare `left > right`. |
@@ -24,6 +28,11 @@ starting at zero.
 | `LESS_THAN_OR_EQUAL` | `[left, right] → [bool]` | Compare `left <= right`. |
 | `PRINT` | `[value] → []` | Print the value followed by a newline. |
 | `PRINT_NEWLINE` | `[] → []` | Print an empty line. |
+
+Arithmetic requires two numeric values. Integer pairs produce an integer; mixed
+pairs promote the integer to `f64`. Integer operations are checked for overflow,
+and integer division truncates toward zero. Division by integer or floating-point
+zero is an error. Floating-point overflow follows IEEE 754 behavior.
 
 Equality accepts any two values of the same type or two numeric values. Ordering
 requires two numeric values. When one operand is an integer and the other is a
@@ -40,7 +49,8 @@ conditional jump would not be taken. Local slots are allocated for declarations
 in both branches and are not reused when a block ends.
 
 The VM reports invalid or uninitialized local slots, insufficient stack operands,
-invalid comparison types, non-boolean conditions, and invalid jump targets. These errors preserve the failing instruction's
+invalid operand types, integer overflow, division by zero, non-boolean conditions,
+and invalid jump targets. These errors preserve the failing instruction's
 stack and locals and leave the instruction pointer unchanged.
 
 ## Example

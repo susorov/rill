@@ -3,6 +3,7 @@
 //! Statements are compiled in source order. Local slots are numbered from
 //! zero and each declaration becomes visible after its initializer.
 //! Variables are visible until the end of their enclosing block.
+//! Arithmetic requires numeric operands and preserves integer results when possible.
 //! Equality accepts operands of the same type or two numeric operands.
 //! Ordering comparisons require numeric operands.
 //! Compilation stops at the first error and discards partial bytecode.
@@ -224,8 +225,15 @@ impl Compiler {
         let right_type = self.compile_expression(right)?;
 
         let both_numeric = left_type.is_numeric() && right_type.is_numeric();
+        let is_arithmetic = matches!(
+            operator,
+            BinaryOperator::Add
+                | BinaryOperator::Subtract
+                | BinaryOperator::Multiply
+                | BinaryOperator::Divide
+        );
 
-        if left_type != right_type && !both_numeric {
+        if !is_arithmetic && left_type != right_type && !both_numeric {
             return Err(CompileError {
                 message: format!(
                     "cannot compare {left_type:?} with {right_type:?}: \
@@ -235,25 +243,46 @@ impl Compiler {
             });
         }
 
-        let (instruction, ordering_symbol) = match operator {
-            BinaryOperator::Add
-            | BinaryOperator::Subtract
-            | BinaryOperator::Multiply
-            | BinaryOperator::Divide => {
-                return Err(CompileError {
-                    message: "arithmetic expressions are not supported by the compiler yet".into(),
-                    span,
-                });
+        let (instruction, result_type, required_numeric) = match operator {
+            BinaryOperator::Add => (
+                Instruction::Add,
+                numeric_result(left_type, right_type),
+                Some("+"),
+            ),
+            BinaryOperator::Subtract => (
+                Instruction::Subtract,
+                numeric_result(left_type, right_type),
+                Some("-"),
+            ),
+            BinaryOperator::Multiply => (
+                Instruction::Multiply,
+                numeric_result(left_type, right_type),
+                Some("*"),
+            ),
+            BinaryOperator::Divide => (
+                Instruction::Divide,
+                numeric_result(left_type, right_type),
+                Some("/"),
+            ),
+            BinaryOperator::Equal => (Instruction::Equal, ExpressionType::Boolean, None),
+            BinaryOperator::NotEqual => (Instruction::NotEqual, ExpressionType::Boolean, None),
+            BinaryOperator::GreaterThan => {
+                (Instruction::GreaterThan, ExpressionType::Boolean, Some(">"))
             }
-            BinaryOperator::Equal => (Instruction::Equal, None),
-            BinaryOperator::NotEqual => (Instruction::NotEqual, None),
-            BinaryOperator::GreaterThan => (Instruction::GreaterThan, Some(">")),
-            BinaryOperator::GreaterThanOrEqual => (Instruction::GreaterThanOrEqual, Some(">=")),
-            BinaryOperator::LessThan => (Instruction::LessThan, Some("<")),
-            BinaryOperator::LessThanOrEqual => (Instruction::LessThanOrEqual, Some("<=")),
+            BinaryOperator::GreaterThanOrEqual => (
+                Instruction::GreaterThanOrEqual,
+                ExpressionType::Boolean,
+                Some(">="),
+            ),
+            BinaryOperator::LessThan => (Instruction::LessThan, ExpressionType::Boolean, Some("<")),
+            BinaryOperator::LessThanOrEqual => (
+                Instruction::LessThanOrEqual,
+                ExpressionType::Boolean,
+                Some("<="),
+            ),
         };
 
-        if let Some(symbol) = ordering_symbol
+        if let Some(symbol) = required_numeric
             && !both_numeric
         {
             return Err(CompileError {
@@ -264,7 +293,7 @@ impl Compiler {
 
         self.emit(instruction);
 
-        Ok(ExpressionType::Boolean)
+        Ok(result_type)
     }
 
     /// Returns the index at which the next instruction will be emitted.
@@ -276,5 +305,13 @@ impl Compiler {
         let index = self.position();
         self.bytecode.instructions.push(instruction);
         index
+    }
+}
+
+fn numeric_result(left: ExpressionType, right: ExpressionType) -> ExpressionType {
+    if left == ExpressionType::Float || right == ExpressionType::Float {
+        ExpressionType::Float
+    } else {
+        ExpressionType::Integer
     }
 }

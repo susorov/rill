@@ -9,19 +9,54 @@ use rill_vm::bytecode::Instruction::{
 use rill_vm::bytecode::{Bytecode, Instruction};
 
 #[test]
-fn reports_that_parsed_arithmetic_is_not_compiled_yet() {
-    for expression in ["1 + 2", "3 - 1", "2 * 4", "8 / 2", "1 + 2 == 3"] {
+fn compiles_arithmetic_and_infers_numeric_results() {
+    let source = "let a = 1 + 2 * 3
+let b = a / 2
+let c = b + 0.5
+print(c == 3.5)";
+    assert_eq!(
+        compile(&parse(source).unwrap()).unwrap(),
+        Bytecode {
+            instructions: vec![
+                PushInteger(1),
+                PushInteger(2),
+                PushInteger(3),
+                Instruction::Multiply,
+                Instruction::Add,
+                StoreLocal(0),
+                LoadLocal(0),
+                PushInteger(2),
+                Instruction::Divide,
+                StoreLocal(1),
+                LoadLocal(1),
+                PushFloat(0.5),
+                Instruction::Add,
+                StoreLocal(2),
+                LoadLocal(2),
+                PushFloat(3.5),
+                Instruction::Equal,
+                Instruction::Print,
+            ],
+            local_count: 3,
+        }
+    );
+}
+
+#[test]
+fn rejects_non_numeric_arithmetic_operands() {
+    for (expression, operator) in [
+        ("true + 1", "+"),
+        ("1 - false", "-"),
+        ("\"a\" * 2", "*"),
+        ("2 / \"a\"", "/"),
+    ] {
         let source = format!("print({expression})");
         let error = compile(&parse(&source).unwrap()).unwrap_err();
         assert_eq!(
             error.message,
-            "arithmetic expressions are not supported by the compiler yet"
+            format!("'{operator}' requires integer or float operands")
         );
-        assert!(
-            source[error.span.start..error.span.end]
-                .chars()
-                .any(|character| matches!(character, '+' | '-' | '*' | '/'))
-        );
+        assert_eq!(error.span, Span::new(6, 6 + expression.len()));
     }
 }
 

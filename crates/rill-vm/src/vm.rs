@@ -16,6 +16,12 @@ pub enum VmError {
     StackUnderflow,
     /// Comparison operands have unsupported types.
     TypeMismatch,
+    /// Arithmetic operands are not integers or floats.
+    InvalidArithmeticOperands,
+    /// An integer arithmetic result is outside the `i64` range.
+    ArithmeticOverflow,
+    /// The right operand of division is zero.
+    DivisionByZero,
     /// A conditional jump's operand is not a boolean.
     InvalidCondition,
     /// A jump target is not forward or exceeds the instruction count.
@@ -30,6 +36,9 @@ impl fmt::Display for VmError {
                 write!(f, "uninitialized local slot {slot}")
             }
             Self::TypeMismatch => write!(f, "invalid operand types for comparison"),
+            Self::InvalidArithmeticOperands => write!(f, "arithmetic requires numeric operands"),
+            Self::ArithmeticOverflow => write!(f, "integer arithmetic overflow"),
+            Self::DivisionByZero => write!(f, "division by zero"),
             Self::InvalidCondition => write!(f, "conditional jump requires a boolean"),
             Self::InvalidJumpTarget(target) => write!(f, "invalid jump target {target}"),
             Self::StackUnderflow => write!(f, "operand stack underflow"),
@@ -127,6 +136,18 @@ impl<'a> Vm<'a> {
                     self.stack.pop();
                 }
                 Instruction::Jump(target) => next = self.jump_target(*target)?,
+                Instruction::Add => {
+                    self.binary(|left, right| arithmetic(left, right, Arithmetic::Add))?;
+                }
+                Instruction::Subtract => {
+                    self.binary(|left, right| arithmetic(left, right, Arithmetic::Subtract))?;
+                }
+                Instruction::Multiply => {
+                    self.binary(|left, right| arithmetic(left, right, Arithmetic::Multiply))?;
+                }
+                Instruction::Divide => {
+                    self.binary(|left, right| arithmetic(left, right, Arithmetic::Divide))?;
+                }
                 Instruction::Equal => {
                     self.binary(|left, right| Ok(Value::Boolean(equal(left, right)?)))?;
                 }
@@ -202,6 +223,53 @@ impl<'a> Vm<'a> {
 
         Ok(index)
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Arithmetic {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+}
+
+fn arithmetic(left: &Value, right: &Value, operation: Arithmetic) -> Result<Value, VmError> {
+    match (left, right) {
+        (Value::Integer(left), Value::Integer(right)) => {
+            let result = match operation {
+                Arithmetic::Add => left.checked_add(*right),
+                Arithmetic::Subtract => left.checked_sub(*right),
+                Arithmetic::Multiply => left.checked_mul(*right),
+                Arithmetic::Divide if *right == 0 => return Err(VmError::DivisionByZero),
+                Arithmetic::Divide => left.checked_div(*right),
+            };
+            result
+                .map(Value::Integer)
+                .ok_or(VmError::ArithmeticOverflow)
+        }
+        (Value::Float(left), Value::Float(right)) => float_arithmetic(*left, *right, operation),
+        (Value::Float(left), Value::Integer(right)) => {
+            float_arithmetic(*left, *right as f64, operation)
+        }
+        (Value::Integer(left), Value::Float(right)) => {
+            float_arithmetic(*left as f64, *right, operation)
+        }
+        _ => Err(VmError::InvalidArithmeticOperands),
+    }
+}
+
+fn float_arithmetic(left: f64, right: f64, operation: Arithmetic) -> Result<Value, VmError> {
+    if matches!(operation, Arithmetic::Divide) && right == 0.0 {
+        return Err(VmError::DivisionByZero);
+    }
+
+    let result = match operation {
+        Arithmetic::Add => left + right,
+        Arithmetic::Subtract => left - right,
+        Arithmetic::Multiply => left * right,
+        Arithmetic::Divide => left / right,
+    };
+    Ok(Value::Float(result))
 }
 
 fn equal(left: &Value, right: &Value) -> Result<bool, VmError> {

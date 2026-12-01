@@ -8,6 +8,108 @@ use rill_vm::value::Value;
 use rill_vm::vm::{Vm, VmError};
 
 #[test]
+fn arithmetic_operates_on_integers_in_operand_order() {
+    for (instruction, expected, display) in [
+        (Instruction::Add, 10, "ADD"),
+        (Instruction::Subtract, 4, "SUBTRACT"),
+        (Instruction::Multiply, 21, "MULTIPLY"),
+        (Instruction::Divide, 2, "DIVIDE"),
+    ] {
+        assert_eq!(instruction.to_string(), display);
+        let code = Bytecode {
+            instructions: vec![PushInteger(7), PushInteger(3), instruction],
+            local_count: 0,
+        };
+        let mut vm = Vm::new(&code);
+        vm.run().unwrap();
+        assert_eq!(vm.stack(), &[Value::Integer(expected)]);
+    }
+}
+
+#[test]
+fn arithmetic_promotes_mixed_numeric_operands_to_float() {
+    for (left, right, instruction, expected) in [
+        (PushInteger(2), PushFloat(0.5), Instruction::Add, 2.5),
+        (PushFloat(2.5), PushInteger(1), Instruction::Subtract, 1.5),
+        (PushInteger(3), PushFloat(0.5), Instruction::Multiply, 1.5),
+        (PushFloat(5.0), PushInteger(2), Instruction::Divide, 2.5),
+    ] {
+        let code = Bytecode {
+            instructions: vec![left, right, instruction],
+            local_count: 0,
+        };
+        let mut vm = Vm::new(&code);
+        vm.run().unwrap();
+        assert_eq!(vm.stack(), &[Value::Float(expected)]);
+    }
+}
+
+#[test]
+fn arithmetic_errors_preserve_operands_and_instruction_pointer() {
+    for (operands, instruction, expected) in [
+        (vec![], Instruction::Add, VmError::StackUnderflow),
+        (
+            vec![PushInteger(1)],
+            Instruction::Subtract,
+            VmError::StackUnderflow,
+        ),
+        (
+            vec![PushInteger(1), PushBoolean(true)],
+            Instruction::Multiply,
+            VmError::InvalidArithmeticOperands,
+        ),
+        (
+            vec![PushInteger(1), PushInteger(0)],
+            Instruction::Divide,
+            VmError::DivisionByZero,
+        ),
+        (
+            vec![PushFloat(1.0), PushFloat(-0.0)],
+            Instruction::Divide,
+            VmError::DivisionByZero,
+        ),
+        (
+            vec![PushInteger(i64::MAX), PushInteger(1)],
+            Instruction::Add,
+            VmError::ArithmeticOverflow,
+        ),
+        (
+            vec![PushInteger(i64::MIN), PushInteger(1)],
+            Instruction::Subtract,
+            VmError::ArithmeticOverflow,
+        ),
+        (
+            vec![PushInteger(i64::MAX), PushInteger(2)],
+            Instruction::Multiply,
+            VmError::ArithmeticOverflow,
+        ),
+        (
+            vec![PushInteger(i64::MIN), PushInteger(-1)],
+            Instruction::Divide,
+            VmError::ArithmeticOverflow,
+        ),
+    ] {
+        let valid = Bytecode {
+            instructions: operands.clone(),
+            local_count: 0,
+        };
+        let mut baseline = Vm::new(&valid);
+        baseline.run().unwrap();
+
+        let mut instructions = operands;
+        instructions.push(instruction);
+        let code = Bytecode {
+            instructions,
+            local_count: 0,
+        };
+        let mut vm = Vm::new(&code);
+        assert_eq!(vm.run(), Err(expected));
+        assert_eq!(vm.stack(), baseline.stack());
+        assert_eq!(vm.instruction_pointer(), baseline.instruction_pointer());
+    }
+}
+
+#[test]
 fn jumps_select_one_branch_and_consume_the_condition() {
     for (condition, expected) in [(true, 1), (false, 2)] {
         let code = Bytecode {
