@@ -16,7 +16,7 @@ pub enum TokenKind {
     Identifier,
     /// A literal whose value is read by the parser.
     Literal(LiteralKind),
-    /// An assignment, arithmetic, or comparison operator.
+    /// An assignment, arithmetic, comparison, or logical operator.
     Operator(Operator),
     /// An opening or closing parenthesis or brace.
     Delimiter(Delimiter),
@@ -76,6 +76,8 @@ pub enum Operator {
     Equal,
     /// Inequality (`!=`).
     NotEqual,
+    /// Logical negation (`!`); tokenized but not yet supported in expressions.
+    Not,
     /// Strict greater-than comparison (`>`).
     GreaterThan,
     /// Greater-than-or-equal comparison (`>=`).

@@ -523,7 +523,16 @@ fn tokenizes_not_equal_with_span() {
     let tokens = tokenize("1!=2").unwrap();
     assert_eq!(tokens[1].kind, TokenKind::Operator(Operator::NotEqual));
     assert_eq!(tokens[1].span, Span::new(1, 3));
-    assert!(tokenize("!").is_err());
+}
+
+#[test]
+fn tokenizes_not_before_boolean_with_span() {
+    let tokens = tokenize("!true").unwrap();
+    assert_eq!(tokens[0].kind, TokenKind::Operator(Operator::Not));
+    assert_eq!(tokens[0].span, Span::new(0, 1));
+    assert_eq!(tokens[1].kind, TokenKind::Literal(LiteralKind::Boolean));
+    assert_eq!(tokens[1].span, Span::new(1, 5));
+    assert_eq!(tokens[2].kind, TokenKind::Eof);
 }
 
 #[test]
@@ -532,6 +541,7 @@ fn recognizes_all_supported_operators() {
         ("=", Operator::Assign),
         ("==", Operator::Equal),
         ("!=", Operator::NotEqual),
+        ("!", Operator::Not),
         (">", Operator::GreaterThan),
         (">=", Operator::GreaterThanOrEqual),
         ("<", Operator::LessThan),
@@ -549,7 +559,7 @@ fn recognizes_all_supported_operators() {
 #[test]
 fn preserves_diagnostic_wording() {
     for (source, expected) in [
-        ("!", "unexpected character '!'"),
+        ("@", "unexpected character '@'"),
         ("λ", "unexpected character 'λ'"),
         ("\"hello", "unterminated string"),
         ("1.", "expected a digit after '.'"),
