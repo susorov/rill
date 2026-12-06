@@ -54,6 +54,11 @@ consumes the left boolean and skips the right operand when false, pushing
 `false` instead. When true, the right operand supplies the result. Both paths
 leave exactly one boolean on the stack; no dedicated `AND` instruction is needed.
 
+For `left || right`, `JUMP_IF_FALSE` consumes the left boolean and jumps to the
+right operand when false. When true, the compiler emits `PUSH_BOOLEAN true`
+and a jump past the right operand. Both paths leave one boolean on the stack;
+no dedicated `OR` instruction is needed.
+
 The VM reports invalid or uninitialized local slots, insufficient stack operands,
 invalid operand types (including non-boolean negation operands), integer overflow, division by zero, non-boolean conditions,
 and invalid jump targets. These errors preserve the failing instruction's

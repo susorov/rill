@@ -138,10 +138,14 @@ A standalone `&` is a lexical error.
 
 ## Logical Disjunction
 
-The parser accepts `||` expressions, such as `left || right`. `||` binds less
+`left || right` returns true when either operand is true. Both operands must
+be boolean and are checked at compile time. At runtime, the right operand is
+evaluated only when the left operand is false. For example,
+`true || (1 / 0 == 0)` returns true without dividing by zero.
+
+`||` binds less
 tightly than `&&`, comparisons, arithmetic, and unary `!`. Chains associate to
 the left: `a || b || c` parses as `(a || b) || c`. Parentheses can override grouping.
-Compilation and execution of `||` expressions are not yet supported.
 A standalone `|` is a lexical error.
 
 ## Limitations

@@ -32,6 +32,10 @@ fn all_examples_run_successfully() {
             );
 
             let expected = match path.file_name().unwrap().to_str().unwrap() {
+                "disjunction.rill" => concat!(
+                    "false\ntrue\ntrue\ntrue\ntrue\ntrue\n",
+                    "either true\nboth false\nfalse\n",
+                ),
                 "conjunction.rill" => concat!(
                     "false\nfalse\nfalse\ntrue\nfalse\ntrue\n",
                     "both true\nnested true\nfalse\n",

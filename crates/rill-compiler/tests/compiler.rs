@@ -9,6 +9,105 @@ use rill_vm::bytecode::Instruction::{
 use rill_vm::bytecode::{Bytecode, Instruction};
 
 #[test]
+fn compiles_or_with_forward_jumps_and_no_extra_locals() {
+    let code = compile(&parse("let result = true || false").unwrap()).unwrap();
+    assert_eq!(
+        code,
+        Bytecode {
+            instructions: vec![
+                PushBoolean(true),
+                Instruction::JumpIfFalse(4),
+                PushBoolean(true),
+                Instruction::Jump(5),
+                PushBoolean(false),
+                StoreLocal(0),
+            ],
+            local_count: 1,
+        }
+    );
+}
+
+#[test]
+fn or_executes_truth_table_and_short_circuits_nested_expressions() {
+    for (expression, expected) in [
+        ("false || false", false),
+        ("false || true", true),
+        ("true || false", true),
+        ("true || true", true),
+        ("false || false || true", true),
+        ("false || (false || true)", true),
+        ("true || false && false", true),
+        ("false && true || true", true),
+        ("!(false || true) || 1 + 2 < 4", true),
+        ("true || (1 / 0 == 0)", true),
+        ("false || (true || (1 / 0 == 0))", true),
+        ("true || false || (1 / 0 == 0)", true),
+        ("false && (1 / 0 == 0) || true", true),
+        ("true || (false && (1 / 0 == 0))", true),
+        ("false == (true || (1 / 0 == 0))", false),
+        ("(true || false) == (false || true)", true),
+    ] {
+        let source =
+            format!("let flag = false\nlet result = flag || ({expression})\nlet copy = result");
+        let code = compile(&parse(&source).unwrap()).unwrap();
+        let mut vm = rill_vm::Vm::new(&code);
+        vm.run().unwrap();
+        assert!(vm.stack().is_empty(), "{expression}");
+        assert_eq!(
+            vm.locals(),
+            &[
+                Some(rill_vm::value::Value::Boolean(false)),
+                Some(rill_vm::value::Value::Boolean(expected)),
+                Some(rill_vm::value::Value::Boolean(expected)),
+            ],
+            "{expression}"
+        );
+    }
+    for expression in ["false || (1 / 0 == 0)", "(1 / 0 == 0) || true"] {
+        let code = compile(&parse(&format!("print({expression})")).unwrap()).unwrap();
+        assert_eq!(
+            rill_vm::Vm::new(&code).run(),
+            Err(rill_vm::vm::VmError::DivisionByZero)
+        );
+    }
+}
+
+#[test]
+fn or_checks_operand_types_even_when_right_is_skipped() {
+    for expression in [
+        "1 || true",
+        "true || 1",
+        "false || 1",
+        "1 || 2",
+        "true || 1.5",
+        "\"a\" || false",
+        "true || \"b\"",
+    ] {
+        let source = format!("print({expression})");
+        let error = compile(&parse(&source).unwrap()).unwrap_err();
+        assert_eq!(
+            error.message, "'||' requires boolean operands",
+            "{expression}"
+        );
+        assert_eq!(
+            error.span,
+            Span::new(6, 6 + expression.len()),
+            "{expression}"
+        );
+    }
+    let error = compile(&parse("let value = 1\nprint(true || value)").unwrap()).unwrap_err();
+    assert_eq!(error.message, "'||' requires boolean operands");
+    assert_eq!(error.span, Span::new(20, 33));
+    for expression in ["true || missing", "true || (false || missing)"] {
+        let source = format!("print({expression})");
+        let error = compile(&parse(&source).unwrap()).unwrap_err();
+        assert_eq!(error.message, "undefined variable 'missing'");
+        let start = source.find("missing").unwrap();
+        assert_eq!(error.span, Span::new(start, start + 7));
+    }
+}
+
+#[test]
 fn compiles_and_with_forward_jumps_and_no_extra_locals() {
     let code = compile(&parse("let result = true && false").unwrap()).unwrap();
     assert_eq!(

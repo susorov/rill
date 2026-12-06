@@ -32,8 +32,8 @@ flowchart LR
   Source spans record byte offsets for diagnostics.
 - **rill-compiler** resolves block-scoped variable names to typed local slots,
   checks arithmetic, comparison, and logical operands and boolean conditions,
-  and translates the syntax tree into bytecode. Logical `&&` uses forward jumps
-  to skip its right operand when the left is false.
+  and translates the syntax tree into bytecode. Logical `&&` and `||` use forward
+  jumps to skip their right operand when the left determines the result.
 - **rill-vm** defines the bytecode instructions and runtime values. It executes
   instructions using an operand stack and local slots, following jumps for
   conditionals and short-circuit logical expressions.

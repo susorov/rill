@@ -14,6 +14,11 @@ fn diagnostics_handle_all_line_endings_and_unicode_columns() {
             ),
             ("print(true &&)", "2:14: expected an expression"),
             ("print(true & false)", "2:12: unexpected character '&'"),
+            ("print(true || 1)", "2:7: '||' requires boolean operands"),
+            (
+                "print(true || missing)",
+                "2:15: undefined variable 'missing'",
+            ),
         ] {
             fs::write(&path, format!("let x = 1{newline}{statement}")).unwrap();
             let output = Command::new(env!("CARGO_BIN_EXE_rill"))
