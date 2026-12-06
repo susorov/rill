@@ -93,6 +93,8 @@ pub enum UnaryOperator {
 /// Binary operators used in expressions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinaryOperator {
+    /// Logical disjunction (`||`).
+    Or,
     /// Logical conjunction (`&&`).
     And,
     /// Addition (`+`).

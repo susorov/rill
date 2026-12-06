@@ -279,6 +279,12 @@ impl Compiler {
         }
 
         let (instruction, result_type, required_numeric) = match operator {
+            BinaryOperator::Or => {
+                return Err(CompileError {
+                    message: "logical disjunction is not yet supported".to_owned(),
+                    span,
+                });
+            }
             BinaryOperator::And => {
                 unreachable!("logical conjunction is compiled separately")
             }

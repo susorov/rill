@@ -80,7 +80,7 @@ pub enum Operator {
     Not,
     /// Logical conjunction (`&&`).
     And,
-    /// Logical disjunction (`||`); tokenized but not yet supported in expressions.
+    /// Logical disjunction (`||`).
     Or,
     /// Strict greater-than comparison (`>`).
     GreaterThan,

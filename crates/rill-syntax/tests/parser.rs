@@ -962,3 +962,86 @@ fn rejects_incomplete_and_and_chained_comparisons() {
         assert!(parse(source).is_err(), "{source}");
     }
 }
+
+#[test]
+fn parses_or_chains_left_associatively_with_spans() {
+    let source = "let result = true||false || flag";
+    let program = parse(source).unwrap();
+    let Statement::Let { value, .. } = &program.statements[0] else {
+        panic!("expected declaration");
+    };
+    let (chain, flag) = binary_operands(value, BinaryOperator::Or);
+    let (left, right) = binary_operands(chain, BinaryOperator::Or);
+    assert_eq!(value.span, Span::new(13, source.len()));
+    assert_eq!(chain.span, Span::new(13, 24));
+    assert_eq!(left.kind, ExpressionKind::Boolean(true));
+    assert_eq!(left.span, Span::new(13, 17));
+    assert_eq!(right.kind, ExpressionKind::Boolean(false));
+    assert_eq!(right.span, Span::new(19, 24));
+    assert_eq!(flag.kind, ExpressionKind::Identifier("flag".into()));
+    assert_eq!(flag.span, Span::new(28, 32));
+}
+
+#[test]
+fn or_binds_less_tightly_than_and_and_other_operators() {
+    for (symbol, comparison) in [
+        ("==", BinaryOperator::Equal),
+        ("!=", BinaryOperator::NotEqual),
+        ("<", BinaryOperator::LessThan),
+        ("<=", BinaryOperator::LessThanOrEqual),
+        (">", BinaryOperator::GreaterThan),
+        (">=", BinaryOperator::GreaterThanOrEqual),
+    ] {
+        let source = format!("let result = a && b || !c + 1 {symbol} d * 2 && e || f");
+        let program = parse(&source).unwrap();
+        let Statement::Let { value, .. } = &program.statements[0] else {
+            panic!("expected declaration");
+        };
+        let (chain, _) = binary_operands(value, BinaryOperator::Or);
+        let (left, right) = binary_operands(chain, BinaryOperator::Or);
+        binary_operands(left, BinaryOperator::And);
+        let (comparison_expression, _) = binary_operands(right, BinaryOperator::And);
+        let (sum, product) = binary_operands(comparison_expression, comparison);
+        let (negation, one) = binary_operands(sum, BinaryOperator::Add);
+        assert_eq!(
+            not_operand(negation).kind,
+            ExpressionKind::Identifier("c".into())
+        );
+        assert_integer(one, 1);
+        let (_, two) = binary_operands(product, BinaryOperator::Multiply);
+        assert_integer(two, 2);
+    }
+}
+
+#[test]
+fn parses_parenthesized_or_and_leaves_operand_types_to_compiler() {
+    let program = parse("print(!(a || (b || c)) && d)").unwrap();
+    let Statement::Print {
+        value: Some(value), ..
+    } = &program.statements[0]
+    else {
+        panic!("expected print value");
+    };
+    let (negation, _) = binary_operands(value, BinaryOperator::And);
+    let (_, right) = binary_operands(not_operand(negation), BinaryOperator::Or);
+    binary_operands(right, BinaryOperator::Or);
+    for source in ["print(1 || 2)", "print(true || false)", "if (a || b) {}"] {
+        assert!(parse(source).is_ok(), "{source}");
+    }
+}
+
+#[test]
+fn rejects_incomplete_or_and_chained_comparisons() {
+    for source in [
+        "print(||true)",
+        "print(true||)",
+        "let result = true ||",
+        "print(true || || false)",
+        "print(true || && false)",
+        "print(true && || false)",
+        "print(1 < 2 < 3 || true)",
+        "print(true || 1 == 2 == false)",
+    ] {
+        assert!(parse(source).is_err(), "{source}");
+    }
+}

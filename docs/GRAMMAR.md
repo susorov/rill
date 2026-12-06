@@ -136,10 +136,15 @@ evaluated only when the left operand is true. For example,
 left: `a && b && c` parses as `(a && b) && c`. Parentheses can override grouping.
 A standalone `&` is a lexical error.
 
-## Limitations
+## Logical Disjunction
 
-The lexer recognizes `||` as a logical disjunction token, but `||` expressions
-are not yet supported by the parser. A standalone `|` is a lexical error.
+The parser accepts `||` expressions, such as `left || right`. `||` binds less
+tightly than `&&`, comparisons, arithmetic, and unary `!`. Chains associate to
+the left: `a || b || c` parses as `(a || b) || c`. Parentheses can override grouping.
+Compilation and execution of `||` expressions are not yet supported.
+A standalone `|` is a lexical error.
+
+## Limitations
 
 Rill currently does not support type annotations, loops, or variable reassignment.
 
