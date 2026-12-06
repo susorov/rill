@@ -132,8 +132,7 @@ be boolean and are checked at compile time. At runtime, the right operand is
 evaluated only when the left operand is true. For example,
 `false && (1 / 0 == 0)` returns false without dividing by zero.
 
-`&&` binds less
-tightly than comparisons, arithmetic, and unary `!`. Chains associate to the
+`&&` binds less tightly than comparisons, arithmetic, and unary `!`. Chains associate to the
 left: `a && b && c` parses as `(a && b) && c`. Parentheses can override grouping.
 A standalone `&` is a lexical error.
 

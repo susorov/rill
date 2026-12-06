@@ -40,6 +40,9 @@ fn and_executes_truth_table_and_nested_expressions() {
         ("false && (1 / 0 == 0)", false),
         ("true && (false && (1 / 0 == 0))", false),
         ("false && true && (1 / 0 == 0)", false),
+        ("true == (true && true)", true),
+        ("true == (false && (1 / 0 == 0))", false),
+        ("(true && false) == (false && true)", true),
     ] {
         let source =
             format!("let flag = true\nlet result = flag && ({expression})\nlet copy = result");

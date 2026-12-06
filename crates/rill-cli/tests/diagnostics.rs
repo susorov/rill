@@ -7,6 +7,13 @@ fn diagnostics_handle_all_line_endings_and_unicode_columns() {
         for (statement, expected) in [
             ("print(missing)", "2:7: undefined variable 'missing'"),
             ("print(\"é\" missing)", "2:11: expected ')'"),
+            ("print(false && 1)", "2:7: '&&' requires boolean operands"),
+            (
+                "print(false && missing)",
+                "2:16: undefined variable 'missing'",
+            ),
+            ("print(true &&)", "2:14: expected an expression"),
+            ("print(true & false)", "2:12: unexpected character '&'"),
         ] {
             fs::write(&path, format!("let x = 1{newline}{statement}")).unwrap();
             let output = Command::new(env!("CARGO_BIN_EXE_rill"))

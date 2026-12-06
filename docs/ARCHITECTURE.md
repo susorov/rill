@@ -30,10 +30,13 @@ flowchart LR
 
 - **rill-syntax** turns source text into tokens and parses them into a syntax tree.
   Source spans record byte offsets for diagnostics.
-- **rill-compiler** resolves block-scoped variable names to typed local slots, checks arithmetic and comparison operands and boolean conditions, and translates the
-  syntax tree into bytecode.
+- **rill-compiler** resolves block-scoped variable names to typed local slots,
+  checks arithmetic, comparison, and logical operands and boolean conditions,
+  and translates the syntax tree into bytecode. Logical `&&` uses forward jumps
+  to skip its right operand when the left is false.
 - **rill-vm** defines the bytecode instructions and runtime values. It executes
-  instructions using an operand stack and local slots, following jumps for conditionals.
+  instructions using an operand stack and local slots, following jumps for
+  conditionals and short-circuit logical expressions.
 - **rill-cli** connects these stages and reports errors. By default it runs
   the bytecode. With `--bytecode`, it prints the instruction listing.
 

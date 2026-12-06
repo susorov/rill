@@ -8,3 +8,11 @@ print(active && !false && (1 + 2 < 4))
 if (active && 2 > 1) {
     print("both true")
 }
+if (false && (1 / 0 == 0)) {
+    print("unreachable")
+} else {
+    if (active && (true && !false)) {
+        print("nested true")
+    }
+}
+print(true == (false && (1 / 0 == 0)))

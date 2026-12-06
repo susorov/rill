@@ -32,7 +32,10 @@ fn all_examples_run_successfully() {
             );
 
             let expected = match path.file_name().unwrap().to_str().unwrap() {
-                "conjunction.rill" => "false\nfalse\nfalse\ntrue\nfalse\ntrue\nboth true\n",
+                "conjunction.rill" => concat!(
+                    "false\nfalse\nfalse\ntrue\nfalse\ntrue\n",
+                    "both true\nnested true\nfalse\n",
+                ),
                 "negation.rill" => "false\ntrue\nfalse\ntrue\nfalse\ntrue\nnegated condition\n",
                 "arithmetic.rill" => "9\n4\n4.5\n2.5\n",
                 "if_else.rill" => "greater\nnested\ndone\n",
