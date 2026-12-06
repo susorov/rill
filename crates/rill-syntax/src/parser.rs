@@ -188,6 +188,18 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_expression(&mut self) -> Result<Expression, ParseError> {
+        let mut left = self.parse_comparison_expression()?;
+
+        while self.at(TokenKind::Operator(Operator::And)) {
+            self.bump();
+            let right = self.parse_comparison_expression()?;
+            left = binary_expression(left, BinaryOperator::And, right);
+        }
+
+        Ok(left)
+    }
+
+    fn parse_comparison_expression(&mut self) -> Result<Expression, ParseError> {
         let left = self.parse_arithmetic_expression(0)?;
 
         let operator = match self.current().kind {

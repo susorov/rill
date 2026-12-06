@@ -274,6 +274,12 @@ impl Compiler {
         }
 
         let (instruction, result_type, required_numeric) = match operator {
+            BinaryOperator::And => {
+                return Err(CompileError {
+                    message: "logical conjunction is not yet supported".to_owned(),
+                    span,
+                });
+            }
             BinaryOperator::Add => (
                 Instruction::Add,
                 numeric_result(left_type, right_type),

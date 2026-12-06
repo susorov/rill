@@ -125,10 +125,15 @@ Unary `!` negates a boolean value, including repeated negation
 parentheses to negate a whole comparison, as in `!(1 == 2)`. Operand type
 checking belongs to the compiler; integers, floats, and strings are rejected.
 
-## Limitations
+## Logical Conjunction
 
-The lexer recognizes `&&` as a logical conjunction token, but `&&` expressions
-are not yet supported by the parser. A standalone `&` is a lexical error.
+The parser accepts `&&` expressions, such as `left && right`. `&&` binds less
+tightly than comparisons, arithmetic, and unary `!`. Chains associate to the
+left: `a && b && c` parses as `(a && b) && c`. Parentheses can override grouping.
+Compilation and execution of `&&` expressions are not yet supported.
+A standalone `&` is a lexical error.
+
+## Limitations
 
 Rill currently does not support type annotations, loops, or variable reassignment.
 
