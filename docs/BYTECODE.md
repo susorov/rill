@@ -20,6 +20,7 @@ starting at zero.
 | `SUBTRACT` | `[left, right] → [result]` | Subtract `right` from `left`. |
 | `MULTIPLY` | `[left, right] → [result]` | Multiply two numbers. |
 | `DIVIDE` | `[left, right] → [result]` | Divide `left` by `right`. |
+| `NOT` | `[bool] → [bool]` | Negate the top boolean. |
 | `EQUAL` | `[left, right] → [bool]` | Compare `left == right`. |
 | `NOT_EQUAL` | `[left, right] → [bool]` | Compare `left != right`. |
 | `GREATER_THAN` | `[left, right] → [bool]` | Compare `left > right`. |
@@ -49,7 +50,7 @@ conditional jump would not be taken. Local slots are allocated for declarations
 in both branches and are not reused when a block ends.
 
 The VM reports invalid or uninitialized local slots, insufficient stack operands,
-invalid operand types, integer overflow, division by zero, non-boolean conditions,
+invalid operand types (including non-boolean negation operands), integer overflow, division by zero, non-boolean conditions,
 and invalid jump targets. These errors preserve the failing instruction's
 stack and locals and leave the instruction pointer unchanged.
 

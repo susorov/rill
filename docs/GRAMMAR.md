@@ -118,13 +118,14 @@ Parentheses override the normal precedence: `(1 + 2) * 3` evaluates to `9`.
 Negative numeric literals remain supported. The sign must immediately precede
 the number, so `-1` is valid while `- 1` is not.
 
-## Limitations
+## Logical Negation
 
-The syntax parser accepts unary `!` expressions, including repeated negation
+Unary `!` negates a boolean value, including repeated negation
 (`!!flag`). `!` binds more tightly than arithmetic and comparisons; use
 parentheses to negate a whole comparison, as in `!(1 == 2)`. Operand type
-checking belongs to the compiler. Compilation of unary expressions is not yet
-supported.
+checking belongs to the compiler; integers, floats, and strings are rejected.
+
+## Limitations
 
 Rill currently does not support type annotations, loops, or variable reassignment.
 

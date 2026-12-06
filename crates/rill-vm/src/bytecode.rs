@@ -49,6 +49,8 @@ pub enum Instruction {
     Multiply,
     /// Divide the left number by the right number.
     Divide,
+    /// Negate a boolean on top of the operand stack.
+    Not,
     /// Compare `left == right`.
     Equal,
     /// Compare `left != right`.
@@ -78,6 +80,7 @@ impl fmt::Display for Instruction {
             Self::Subtract => write!(f, "SUBTRACT"),
             Self::Multiply => write!(f, "MULTIPLY"),
             Self::Divide => write!(f, "DIVIDE"),
+            Self::Not => write!(f, "NOT"),
             Self::NotEqual => write!(f, "NOT_EQUAL"),
             Self::Equal => write!(f, "EQUAL"),
             Self::GreaterThan => write!(f, "GREATER_THAN"),

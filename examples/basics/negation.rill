@@ -1,0 +1,10 @@
+let flag = true
+print(!true)
+print(!false)
+print(!flag)
+print(!!flag)
+print(!(1 < 2))
+print(!false == true)
+if (!false) {
+    print("negated condition")
+}

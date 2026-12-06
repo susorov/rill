@@ -6,11 +6,14 @@
 //! Arithmetic requires numeric operands and preserves integer results when possible.
 //! Equality accepts operands of the same type or two numeric operands.
 //! Ordering comparisons require numeric operands.
+//! Logical negation requires a boolean operand.
 //! Compilation stops at the first error and discards partial bytecode.
 
 use std::collections::HashMap;
 
-use rill_syntax::ast::{BinaryOperator, Expression, ExpressionKind, Program, Statement};
+use rill_syntax::ast::{
+    BinaryOperator, Expression, ExpressionKind, Program, Statement, UnaryOperator,
+};
 use rill_syntax::span::Span;
 use rill_vm::bytecode::{Bytecode, Instruction};
 
@@ -200,11 +203,8 @@ impl Compiler {
                 (Instruction::LoadLocal(local.slot), local.value_type)
             }
 
-            ExpressionKind::Unary { .. } => {
-                return Err(CompileError {
-                    message: "unary expressions are not yet supported".to_owned(),
-                    span: expression.span,
-                });
+            ExpressionKind::Unary { operator, operand } => {
+                return self.compile_unary_expression(*operator, operand, expression.span);
             }
 
             ExpressionKind::Binary {
@@ -219,6 +219,29 @@ impl Compiler {
         self.emit(instruction);
 
         Ok(value_type)
+    }
+
+    fn compile_unary_expression(
+        &mut self,
+        operator: UnaryOperator,
+        operand: &Expression,
+        span: Span,
+    ) -> Result<ExpressionType, CompileError> {
+        let operand_type = self.compile_expression(operand)?;
+
+        match operator {
+            UnaryOperator::Not => {
+                if operand_type != ExpressionType::Boolean {
+                    return Err(CompileError {
+                        message: "'!' requires a boolean operand".to_owned(),
+                        span,
+                    });
+                }
+
+                self.emit(Instruction::Not);
+                Ok(ExpressionType::Boolean)
+            }
+        }
     }
 
     fn compile_binary_expression(

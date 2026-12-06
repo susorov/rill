@@ -9,6 +9,46 @@ use rill_vm::bytecode::Instruction::{
 use rill_vm::bytecode::{Bytecode, Instruction};
 
 #[test]
+fn compiles_negation_and_infers_boolean_result() {
+    let code = compile(&parse("let flag = !true\nprint(!!flag)").unwrap()).unwrap();
+    assert_eq!(code.local_count, 1);
+    assert_eq!(
+        code.instructions,
+        vec![
+            PushBoolean(true),
+            Instruction::Not,
+            StoreLocal(0),
+            LoadLocal(0),
+            Instruction::Not,
+            Instruction::Not,
+            Instruction::Print,
+        ]
+    );
+    assert!(compile(&parse("if (!(1 < 2)) { print(!false == true) }").unwrap()).is_ok());
+}
+
+#[test]
+fn rejects_non_boolean_negation_operands_with_expression_spans() {
+    for expression in ["!1", "!-1", "!1.5", "!\"text\"", "!(1 + 2)", "!!1"] {
+        let source = format!("print({expression})");
+        let error = compile(&parse(&source).unwrap()).unwrap_err();
+        assert_eq!(error.message, "'!' requires a boolean operand", "{source}");
+        let start = if expression == "!!1" { 7 } else { 6 };
+        assert_eq!(
+            error.span,
+            Span::new(start, 6 + expression.len()),
+            "{source}"
+        );
+    }
+    let error = compile(&parse("let value = 1\nprint(!value)").unwrap()).unwrap_err();
+    assert_eq!(error.message, "'!' requires a boolean operand");
+    assert_eq!(error.span, Span::new(20, 26));
+    let error = compile(&parse("print(!missing)").unwrap()).unwrap_err();
+    assert_eq!(error.message, "undefined variable 'missing'");
+    assert_eq!(error.span, Span::new(7, 14));
+}
+
+#[test]
 fn compiles_arithmetic_and_infers_numeric_results() {
     let source = "let a = (1 + 2) * 3
 let b = a / 2 - 1

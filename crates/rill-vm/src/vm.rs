@@ -18,6 +18,8 @@ pub enum VmError {
     TypeMismatch,
     /// Arithmetic operands are not integers or floats.
     InvalidArithmeticOperands,
+    /// Logical negation's operand is not a boolean.
+    InvalidNotOperand,
     /// An integer arithmetic result is outside the `i64` range.
     ArithmeticOverflow,
     /// The right operand of division is zero.
@@ -37,6 +39,7 @@ impl fmt::Display for VmError {
             }
             Self::TypeMismatch => write!(f, "invalid operand types for comparison"),
             Self::InvalidArithmeticOperands => write!(f, "arithmetic requires numeric operands"),
+            Self::InvalidNotOperand => write!(f, "logical negation requires a boolean operand"),
             Self::ArithmeticOverflow => write!(f, "integer arithmetic overflow"),
             Self::DivisionByZero => write!(f, "division by zero"),
             Self::InvalidCondition => write!(f, "conditional jump requires a boolean"),
@@ -147,6 +150,14 @@ impl<'a> Vm<'a> {
                 }
                 Instruction::Divide => {
                     self.binary(|left, right| arithmetic(left, right, Arithmetic::Divide))?;
+                }
+                Instruction::Not => {
+                    let Value::Boolean(value) =
+                        self.stack.last_mut().ok_or(VmError::StackUnderflow)?
+                    else {
+                        return Err(VmError::InvalidNotOperand);
+                    };
+                    *value = !*value;
                 }
                 Instruction::Equal => {
                     self.binary(|left, right| Ok(Value::Boolean(equal(left, right)?)))?;

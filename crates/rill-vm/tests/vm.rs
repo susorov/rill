@@ -8,6 +8,78 @@ use rill_vm::value::Value;
 use rill_vm::vm::{Vm, VmError};
 
 #[test]
+fn not_negates_only_the_top_boolean() {
+    assert_eq!(Instruction::Not.to_string(), "NOT");
+    for input in [true, false] {
+        let code = Bytecode {
+            instructions: vec![
+                PushBoolean(input),
+                StoreLocal(0),
+                PushInteger(42),
+                LoadLocal(0),
+                Instruction::Not,
+            ],
+            local_count: 1,
+        };
+        let mut vm = Vm::new(&code);
+        vm.run().unwrap();
+        assert_eq!(vm.stack(), &[Value::Integer(42), Value::Boolean(!input)]);
+        assert_eq!(vm.locals(), &[Some(Value::Boolean(input))]);
+        assert_eq!(vm.instruction_pointer(), code.instructions.len());
+        vm.run().unwrap();
+        assert_eq!(vm.stack(), &[Value::Integer(42), Value::Boolean(!input)]);
+    }
+}
+
+#[test]
+fn repeated_not_restores_the_boolean() {
+    for input in [true, false] {
+        let code = Bytecode {
+            instructions: vec![PushBoolean(input), Instruction::Not, Instruction::Not],
+            local_count: 0,
+        };
+        let mut vm = Vm::new(&code);
+        vm.run().unwrap();
+        assert_eq!(vm.stack(), &[Value::Boolean(input)]);
+    }
+}
+
+#[test]
+fn not_errors_preserve_stack_locals_and_instruction_pointer() {
+    assert_eq!(
+        VmError::InvalidNotOperand.to_string(),
+        "logical negation requires a boolean operand"
+    );
+    for (operand, expected) in [
+        (None, VmError::StackUnderflow),
+        (Some(PushInteger(1)), VmError::InvalidNotOperand),
+        (Some(PushFloat(1.0)), VmError::InvalidNotOperand),
+        (Some(PushString("text".into())), VmError::InvalidNotOperand),
+    ] {
+        let mut instructions = vec![PushBoolean(true), StoreLocal(0)];
+        if let Some(operand) = operand {
+            instructions.push(PushBoolean(false));
+            instructions.push(operand);
+        }
+        let setup = Bytecode {
+            instructions,
+            local_count: 1,
+        };
+        let mut baseline = Vm::new(&setup);
+        baseline.run().unwrap();
+        let mut code = setup.clone();
+        code.instructions.push(Instruction::Not);
+        let mut vm = Vm::new(&code);
+        for _ in 0..2 {
+            assert_eq!(vm.run().as_ref(), Err(&expected));
+            assert_eq!(vm.stack(), baseline.stack());
+            assert_eq!(vm.locals(), baseline.locals());
+            assert_eq!(vm.instruction_pointer(), setup.instructions.len());
+        }
+    }
+}
+
+#[test]
 fn arithmetic_operates_on_integers_in_operand_order() {
     for (instruction, expected, display) in [
         (Instruction::Add, 10, "ADD"),
