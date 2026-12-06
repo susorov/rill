@@ -15,6 +15,30 @@ fn diagnostics_handle_all_line_endings_and_unicode_columns() {
             ("print(true &&)", "2:14: expected an expression"),
             ("print(true & false)", "2:12: unexpected character '&'"),
             ("print(true || 1)", "2:7: '||' requires boolean operands"),
+            ("print(1 / 0)", "2:7: division by zero"),
+            ("print(1.0 / 0.0)", "2:7: division by zero"),
+            ("print(1 / 0.0)", "2:7: division by zero"),
+            ("print(1 + 2 / 0)", "2:11: division by zero"),
+            (
+                "print(9223372036854775807 + 1)",
+                "2:7: integer arithmetic overflow",
+            ),
+            (
+                "print(0 - 9223372036854775807 - 2)",
+                "2:7: integer arithmetic overflow",
+            ),
+            (
+                "print(9223372036854775807 * 2)",
+                "2:7: integer arithmetic overflow",
+            ),
+            (
+                "if (false) { print(1 / 0) } else { print(2 / 0) }",
+                "2:42: division by zero",
+            ),
+            (
+                "if (\"é\" == \"é\") { print(1 / 0) }",
+                "2:25: division by zero",
+            ),
             (
                 "print(true || missing)",
                 "2:15: undefined variable 'missing'",

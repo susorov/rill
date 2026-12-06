@@ -3,12 +3,11 @@
 //! `rill <file.rill>` compiles and executes; `--bytecode <file.rill>` prints
 //! instructions without running. `--help` and `--version` show usage and version.
 //! Normal output goes to stdout. Reported errors go to stderr with exit status 1;
-//! success returns 0. Syntax and compilation errors include `path:line:column`.
+//! success returns 0. Syntax, compilation, and arithmetic errors include `path:line:column`.
 
 use std::path::Path;
 use std::process::ExitCode;
 
-use rill_vm::bytecode::Bytecode;
 use rill_vm::vm::Vm;
 
 const RILL_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -62,24 +61,10 @@ fn run() -> Result<(), String> {
         }
     };
 
-    let bytecode = compile_file(path)?;
-
-    match mode {
-        Mode::Run => {
-            let mut vm = Vm::new(&bytecode);
-            vm.run().map_err(|error| error.to_string())?;
-        }
-        Mode::Bytecode => {
-            for instruction in &bytecode.instructions {
-                println!("{instruction}");
-            }
-        }
-    }
-
-    Ok(())
+    run_file(path, mode)
 }
 
-fn compile_file(path: &str) -> Result<Bytecode, String> {
+fn run_file(path: &str, mode: Mode) -> Result<(), String> {
     if Path::new(path).extension().and_then(|ext| ext.to_str()) != Some("rill") {
         return Err(format!("expected a '.rill' source file: '{path}'"));
     }
@@ -90,8 +75,32 @@ fn compile_file(path: &str) -> Result<Bytecode, String> {
     let program = rill_syntax::parser::parse(&source)
         .map_err(|error| format_diagnostic(path, &source, &error.message, error.span.start))?;
 
-    rill_compiler::compile(&program)
-        .map_err(|error| format_diagnostic(path, &source, &error.message, error.span.start))
+    let diagnostic = |error: rill_compiler::CompileError| {
+        format_diagnostic(path, &source, &error.message, error.span.start)
+    };
+
+    match mode {
+        Mode::Run => {
+            let (bytecode, source_map) =
+                rill_compiler::compile_with_source_map(&program).map_err(diagnostic)?;
+            let mut vm = Vm::new(&bytecode);
+            vm.run().map_err(|error| {
+                let message = error.to_string();
+                match source_map.get(&vm.instruction_pointer()) {
+                    Some(&start) => format_diagnostic(path, &source, &message, start),
+                    None => message,
+                }
+            })?;
+        }
+        Mode::Bytecode => {
+            let bytecode = rill_compiler::compile(&program).map_err(diagnostic)?;
+            for instruction in &bytecode.instructions {
+                println!("{instruction}");
+            }
+        }
+    }
+
+    Ok(())
 }
 
 fn format_diagnostic(path: &str, source: &str, message: &str, start: usize) -> String {

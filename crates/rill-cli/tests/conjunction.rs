@@ -25,6 +25,6 @@ fn conjunction_bytecode_can_be_inspected_without_evaluating_the_right_operand() 
     assert!(execution.stdout.is_empty());
     assert_eq!(
         String::from_utf8(execution.stderr).unwrap(),
-        "rill: division by zero\n"
+        format!("rill: {}:1:16: division by zero\n", path.display())
     );
 }

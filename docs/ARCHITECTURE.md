@@ -39,5 +39,7 @@ flowchart LR
   conditionals and short-circuit logical expressions.
 - **rill-cli** connects these stages and reports errors. By default it runs
   the bytecode. With `--bytecode`, it prints the instruction listing.
+  Arithmetic errors use the compiler's instruction-to-source map to report
+  the file, line, and column of the failing expression.
 
 See the [language grammar](GRAMMAR.md) and [bytecode guide](BYTECODE.md) for details.

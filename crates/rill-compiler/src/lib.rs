@@ -6,5 +6,5 @@
 mod compiler;
 mod error;
 
-pub use compiler::compile;
+pub use compiler::{compile, compile_with_source_map};
 pub use error::CompileError;

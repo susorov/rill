@@ -32,8 +32,30 @@ use crate::error::CompileError;
 /// invalid comparisons, non-boolean conditions or exhausted local slots.
 /// Partial bytecode is discarded.
 pub fn compile(program: &Program) -> Result<Bytecode, CompileError> {
+    compile_program(program, None)
+}
+
+/// Compile with a sparse map from instruction indices to source byte offsets.
+/// Only instructions annotated for runtime diagnostics have entries.
+///
+/// # Errors
+///
+/// Returns the same errors as [`compile`].
+pub fn compile_with_source_map(
+    program: &Program,
+) -> Result<(Bytecode, HashMap<usize, usize>), CompileError> {
+    let mut offsets = HashMap::new();
+    let bytecode = compile_program(program, Some(&mut offsets))?;
+    Ok((bytecode, offsets))
+}
+
+fn compile_program(
+    program: &Program,
+    source_map: Option<&mut HashMap<usize, usize>>,
+) -> Result<Bytecode, CompileError> {
     let mut compiler = Compiler {
         locals: HashMap::new(),
+        source_map,
         bytecode: Bytecode {
             instructions: Vec::new(),
             local_count: 0,
@@ -65,12 +87,13 @@ struct Local {
     value_type: ExpressionType,
 }
 
-struct Compiler {
+struct Compiler<'a> {
     locals: HashMap<String, Local>,
     bytecode: Bytecode,
+    source_map: Option<&'a mut HashMap<usize, usize>>,
 }
 
-impl Compiler {
+impl Compiler<'_> {
     fn compile_block(&mut self, statements: &[Statement]) -> Result<(), CompileError> {
         for statement in statements {
             self.compile_statement(statement)?;
@@ -332,7 +355,11 @@ impl Compiler {
             });
         }
 
-        self.emit(instruction);
+        if is_arithmetic {
+            self.emit_at(instruction, span);
+        } else {
+            self.emit(instruction);
+        }
 
         Ok(result_type)
     }
@@ -399,6 +426,13 @@ impl Compiler {
     /// Returns the index at which the next instruction will be emitted.
     fn position(&self) -> usize {
         self.bytecode.instructions.len()
+    }
+
+    fn emit_at(&mut self, instruction: Instruction, span: Span) {
+        let index = self.emit(instruction);
+        if let Some(map) = &mut self.source_map {
+            map.insert(index, span.start);
+        }
     }
 
     fn emit(&mut self, instruction: Instruction) -> usize {
