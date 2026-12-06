@@ -543,6 +543,7 @@ fn recognizes_all_supported_operators() {
         ("!=", Operator::NotEqual),
         ("!", Operator::Not),
         ("&&", Operator::And),
+        ("||", Operator::Or),
         (">", Operator::GreaterThan),
         (">=", Operator::GreaterThanOrEqual),
         ("<", Operator::LessThan),
@@ -581,6 +582,34 @@ fn rejects_unpaired_ampersands() {
     ] {
         let error = tokenize(source).unwrap_err();
         assert_eq!(error.to_string(), "unexpected character '&'", "{source}");
+        assert_eq!(error.span, span, "{source}");
+    }
+}
+
+#[test]
+fn tokenizes_or_between_booleans_with_spans() {
+    let tokens = tokenize("true||false").unwrap();
+    assert_eq!(tokens.len(), 4);
+    assert_eq!(tokens[0].kind, TokenKind::Literal(LiteralKind::Boolean));
+    assert_eq!(tokens[0].span, Span::new(0, 4));
+    assert_eq!(tokens[1].kind, TokenKind::Operator(Operator::Or));
+    assert_eq!(tokens[1].span, Span::new(4, 6));
+    assert_eq!(tokens[2].kind, TokenKind::Literal(LiteralKind::Boolean));
+    assert_eq!(tokens[2].span, Span::new(6, 11));
+    assert_eq!(tokens[3].kind, TokenKind::Eof);
+    assert_eq!(tokens[3].span, Span::new(11, 11));
+}
+
+#[test]
+fn rejects_unpaired_pipes() {
+    for (source, span) in [
+        ("|", Span::new(0, 1)),
+        ("| |", Span::new(0, 1)),
+        ("|||", Span::new(2, 3)),
+        ("true|false", Span::new(4, 5)),
+    ] {
+        let error = tokenize(source).unwrap_err();
+        assert_eq!(error.to_string(), "unexpected character '|'", "{source}");
         assert_eq!(error.span, span, "{source}");
     }
 }
