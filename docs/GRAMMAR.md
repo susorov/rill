@@ -127,6 +127,9 @@ checking belongs to the compiler; integers, floats, and strings are rejected.
 
 ## Limitations
 
+The lexer recognizes `&&` as a logical conjunction token, but `&&` expressions
+are not yet supported by the parser. A standalone `&` is a lexical error.
+
 Rill currently does not support type annotations, loops, or variable reassignment.
 
 Line endings can be LF, CRLF, or CR.

@@ -542,6 +542,7 @@ fn recognizes_all_supported_operators() {
         ("==", Operator::Equal),
         ("!=", Operator::NotEqual),
         ("!", Operator::Not),
+        ("&&", Operator::And),
         (">", Operator::GreaterThan),
         (">=", Operator::GreaterThanOrEqual),
         ("<", Operator::LessThan),
@@ -553,6 +554,34 @@ fn recognizes_all_supported_operators() {
         assert_eq!(tokens[0].span, Span::new(0, source.len()));
         assert_eq!(tokens[1].kind, TokenKind::Eof);
         assert_eq!(tokens[1].span, Span::new(source.len(), source.len()));
+    }
+}
+
+#[test]
+fn tokenizes_and_between_booleans_with_spans() {
+    let tokens = tokenize("true&&false").unwrap();
+    assert_eq!(tokens.len(), 4);
+    assert_eq!(tokens[0].kind, TokenKind::Literal(LiteralKind::Boolean));
+    assert_eq!(tokens[0].span, Span::new(0, 4));
+    assert_eq!(tokens[1].kind, TokenKind::Operator(Operator::And));
+    assert_eq!(tokens[1].span, Span::new(4, 6));
+    assert_eq!(tokens[2].kind, TokenKind::Literal(LiteralKind::Boolean));
+    assert_eq!(tokens[2].span, Span::new(6, 11));
+    assert_eq!(tokens[3].kind, TokenKind::Eof);
+    assert_eq!(tokens[3].span, Span::new(11, 11));
+}
+
+#[test]
+fn rejects_unpaired_ampersands() {
+    for (source, span) in [
+        ("&", Span::new(0, 1)),
+        ("& &", Span::new(0, 1)),
+        ("&&&", Span::new(2, 3)),
+        ("true&false", Span::new(4, 5)),
+    ] {
+        let error = tokenize(source).unwrap_err();
+        assert_eq!(error.to_string(), "unexpected character '&'", "{source}");
+        assert_eq!(error.span, span, "{source}");
     }
 }
 

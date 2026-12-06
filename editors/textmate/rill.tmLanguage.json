@@ -23,7 +23,7 @@
     },
     {
       "name": "keyword.operator.logical.rill",
-      "match": "!(?!=)"
+      "match": "!(?!=)|&&"
     },
     {
       "name": "keyword.operator.arithmetic.rill",

@@ -116,6 +116,11 @@ impl<'a> Lexer<'a> {
                 }
                 b'=' => self.scan_operator(Operator::Assign, Operator::Equal),
                 b'!' => self.scan_operator(Operator::Not, Operator::NotEqual),
+                b'&' if self.peek_next() == Some(b'&') => {
+                    self.advance();
+                    self.advance();
+                    TokenKind::Operator(Operator::And)
+                }
                 b'>' => self.scan_operator(Operator::GreaterThan, Operator::GreaterThanOrEqual),
                 b'<' => self.scan_operator(Operator::LessThan, Operator::LessThanOrEqual),
                 b'"' => self.scan_string(start)?,
