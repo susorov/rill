@@ -1,6 +1,8 @@
 //! Tests for parser behavior, AST construction, and syntax diagnostics.
 
-use rill_syntax::ast::{BinaryOperator, Expression, ExpressionKind, Program, Statement};
+use rill_syntax::ast::{
+    BinaryOperator, Expression, ExpressionKind, Program, Statement, UnaryOperator,
+};
 use rill_syntax::parser::{ParseError, parse};
 use rill_syntax::span::Span;
 
@@ -802,4 +804,83 @@ fn binary_operands(
 
 fn assert_integer(expression: &Expression, expected: i64) {
     assert_eq!(expression.kind, ExpressionKind::Integer(expected));
+}
+
+#[test]
+fn parses_nested_negation_with_operand_spans() {
+    let program = parse("let result = ! ! (true)").unwrap();
+    let Statement::Let { value, .. } = &program.statements[0] else {
+        panic!("expected declaration");
+    };
+    assert_eq!(value.span, Span::new(13, 23));
+    let inner = not_operand(value);
+    assert_eq!(inner.span, Span::new(15, 23));
+    let operand = not_operand(inner);
+    assert_eq!(operand.kind, ExpressionKind::Boolean(true));
+    assert_eq!(operand.span, Span::new(17, 23));
+}
+
+#[test]
+fn negation_binds_more_tightly_than_binary_operators() {
+    let program = parse("let result = !left + !right * !other != !last").unwrap();
+    let Statement::Let { value, .. } = &program.statements[0] else {
+        panic!("expected declaration");
+    };
+    let (sum, last) = binary_operands(value, BinaryOperator::NotEqual);
+    let (left, product) = binary_operands(sum, BinaryOperator::Add);
+    let (right, other) = binary_operands(product, BinaryOperator::Multiply);
+    for (expression, name) in [
+        (left, "left"),
+        (right, "right"),
+        (other, "other"),
+        (last, "last"),
+    ] {
+        assert_eq!(
+            not_operand(expression).kind,
+            ExpressionKind::Identifier(name.into())
+        );
+    }
+}
+
+#[test]
+fn negation_accepts_parenthesized_comparisons_and_leaves_types_to_compiler() {
+    let program = parse("print(!(1 != 2))").unwrap();
+    let Statement::Print {
+        value: Some(value), ..
+    } = &program.statements[0]
+    else {
+        panic!("expected print value");
+    };
+    let (left, right) = binary_operands(not_operand(value), BinaryOperator::NotEqual);
+    assert_integer(left, 1);
+    assert_integer(right, 2);
+    for source in [
+        "print(!1)",
+        "print(!-1)",
+        "print(!\"text\")",
+        "if (!flag) {}",
+    ] {
+        assert!(parse(source).is_ok(), "{source}");
+    }
+}
+
+#[test]
+fn rejects_negation_without_an_operand() {
+    for (source, span) in [
+        ("let result = !", Span::new(14, 14)),
+        ("print(!)", Span::new(7, 8)),
+        ("print(!!)", Span::new(8, 9)),
+        ("print(!*true)", Span::new(7, 8)),
+        ("print(true!)", Span::new(10, 11)),
+    ] {
+        assert_eq!(parse(source).unwrap_err().span, span, "{source}");
+    }
+}
+
+fn not_operand(expression: &Expression) -> &Expression {
+    let ExpressionKind::Unary { operator, operand } = &expression.kind else {
+        panic!("expected unary expression, got {expression:?}");
+    };
+    assert_eq!(*operator, UnaryOperator::Not);
+    operand
 }

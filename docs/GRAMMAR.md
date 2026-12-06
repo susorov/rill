@@ -120,6 +120,12 @@ the number, so `-1` is valid while `- 1` is not.
 
 ## Limitations
 
+The syntax parser accepts unary `!` expressions, including repeated negation
+(`!!flag`). `!` binds more tightly than arithmetic and comparisons; use
+parentheses to negate a whole comparison, as in `!(1 == 2)`. Operand type
+checking belongs to the compiler. Compilation of unary expressions is not yet
+supported.
+
 Rill currently does not support type annotations, loops, or variable reassignment.
 
 Line endings can be LF, CRLF, or CR.

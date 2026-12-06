@@ -5,7 +5,7 @@
 
 use std::fmt;
 
-use crate::ast::{BinaryOperator, Expression, ExpressionKind, Program, Statement};
+use crate::ast::{BinaryOperator, Expression, ExpressionKind, Program, Statement, UnaryOperator};
 use crate::lexer::{LexError, tokenize};
 use crate::span::Span;
 use crate::token::{Delimiter, Keyword, LiteralKind, Operator, Token, TokenKind};
@@ -207,7 +207,7 @@ impl<'a> Parser<'a> {
         &mut self,
         minimum_precedence: u8,
     ) -> Result<Expression, ParseError> {
-        let mut left = self.parse_primary()?;
+        let mut left = self.parse_unary_expression()?;
 
         while let Some((operator, precedence)) = arithmetic_operator(self.current().kind) {
             if precedence < minimum_precedence {
@@ -220,6 +220,23 @@ impl<'a> Parser<'a> {
         }
 
         Ok(left)
+    }
+
+    fn parse_unary_expression(&mut self) -> Result<Expression, ParseError> {
+        if self.at(TokenKind::Operator(Operator::Not)) {
+            let start = self.bump().span.start;
+            let operand = self.parse_unary_expression()?;
+            let span = Span::new(start, operand.span.end);
+            return Ok(Expression {
+                kind: ExpressionKind::Unary {
+                    operator: UnaryOperator::Not,
+                    operand: Box::new(operand),
+                },
+                span,
+            });
+        }
+
+        self.parse_primary()
     }
 
     fn parse_primary(&mut self) -> Result<Expression, ParseError> {

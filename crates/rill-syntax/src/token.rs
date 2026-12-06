@@ -76,7 +76,7 @@ pub enum Operator {
     Equal,
     /// Inequality (`!=`).
     NotEqual,
-    /// Logical negation (`!`); tokenized but not yet supported in expressions.
+    /// Logical negation (`!`).
     Not,
     /// Strict greater-than comparison (`>`).
     GreaterThan,
