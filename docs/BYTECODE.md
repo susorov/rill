@@ -49,6 +49,11 @@ execution; backward, self, and larger targets are invalid, even when a
 conditional jump would not be taken. Local slots are allocated for declarations
 in both branches and are not reused when a block ends.
 
+The compiler implements `left && right` with forward jumps. `JUMP_IF_FALSE`
+consumes the left boolean and skips the right operand when false, pushing
+`false` instead. When true, the right operand supplies the result. Both paths
+leave exactly one boolean on the stack; no dedicated `AND` instruction is needed.
+
 The VM reports invalid or uninitialized local slots, insufficient stack operands,
 invalid operand types (including non-boolean negation operands), integer overflow, division by zero, non-boolean conditions,
 and invalid jump targets. These errors preserve the failing instruction's

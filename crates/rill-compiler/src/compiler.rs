@@ -7,6 +7,7 @@
 //! Equality accepts operands of the same type or two numeric operands.
 //! Ordering comparisons require numeric operands.
 //! Logical negation requires a boolean operand.
+//! Logical conjunction requires booleans and short-circuits at runtime.
 //! Compilation stops at the first error and discards partial bytecode.
 
 use std::collections::HashMap;
@@ -251,6 +252,10 @@ impl Compiler {
         right: &Expression,
         span: Span,
     ) -> Result<ExpressionType, CompileError> {
+        if operator == BinaryOperator::And {
+            return self.compile_and_expression(left, right, span);
+        }
+
         let left_type = self.compile_expression(left)?;
         let right_type = self.compile_expression(right)?;
 
@@ -275,10 +280,7 @@ impl Compiler {
 
         let (instruction, result_type, required_numeric) = match operator {
             BinaryOperator::And => {
-                return Err(CompileError {
-                    message: "logical conjunction is not yet supported".to_owned(),
-                    span,
-                });
+                unreachable!("logical conjunction is compiled separately")
             }
             BinaryOperator::Add => (
                 Instruction::Add,
@@ -330,6 +332,35 @@ impl Compiler {
         self.emit(instruction);
 
         Ok(result_type)
+    }
+
+    fn compile_and_expression(
+        &mut self,
+        left: &Expression,
+        right: &Expression,
+        span: Span,
+    ) -> Result<ExpressionType, CompileError> {
+        if self.compile_expression(left)? != ExpressionType::Boolean {
+            return Err(CompileError {
+                message: "'&&' requires boolean operands".to_owned(),
+                span,
+            });
+        }
+
+        // JumpIfFalse consumes the left operand. Restore false on the skipped path.
+        let skip_right = self.emit(Instruction::JumpIfFalse(0));
+        if self.compile_expression(right)? != ExpressionType::Boolean {
+            return Err(CompileError {
+                message: "'&&' requires boolean operands".to_owned(),
+                span,
+            });
+        }
+        let skip_false = self.emit(Instruction::Jump(0));
+        self.bytecode.instructions[skip_right] = Instruction::JumpIfFalse(self.position());
+        self.emit(Instruction::PushBoolean(false));
+        self.bytecode.instructions[skip_false] = Instruction::Jump(self.position());
+
+        Ok(ExpressionType::Boolean)
     }
 
     /// Returns the index at which the next instruction will be emitted.

@@ -1,0 +1,10 @@
+print(false && false)
+print(false && true)
+print(true && false)
+print(true && true)
+print(false && (1 / 0 == 0))
+let active = true
+print(active && !false && (1 + 2 < 4))
+if (active && 2 > 1) {
+    print("both true")
+}
