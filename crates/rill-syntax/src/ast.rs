@@ -52,7 +52,7 @@ pub struct Expression {
     pub span: Span,
 }
 
-/// A literal, variable reference, or binary expression.
+/// A literal, variable reference, unary expression, or binary expression.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExpressionKind {
     /// A signed 64-bit integer literal.
@@ -65,6 +65,13 @@ pub enum ExpressionKind {
     String(String),
     /// A variable name resolved by the compiler.
     Identifier(String),
+    /// A unary operation on an expression.
+    Unary {
+        /// Operation to perform.
+        operator: UnaryOperator,
+        /// Operand.
+        operand: Box<Expression>,
+    },
     /// A binary operation between two expressions.
     Binary {
         /// Left operand.
@@ -74,6 +81,13 @@ pub enum ExpressionKind {
         /// Right operand.
         right: Box<Expression>,
     },
+}
+
+/// Unary operators used in expressions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnaryOperator {
+    /// Logical negation (`!`).
+    Not,
 }
 
 /// Binary operators used in expressions.

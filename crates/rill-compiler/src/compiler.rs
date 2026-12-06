@@ -200,6 +200,13 @@ impl Compiler {
                 (Instruction::LoadLocal(local.slot), local.value_type)
             }
 
+            ExpressionKind::Unary { .. } => {
+                return Err(CompileError {
+                    message: "unary expressions are not yet supported".to_owned(),
+                    span: expression.span,
+                });
+            }
+
             ExpressionKind::Binary {
                 left,
                 operator,
