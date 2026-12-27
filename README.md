@@ -1,10 +1,10 @@
 # rill_
 
-An experimental, actor-oriented programming language written in Rust.
+Rill is a small programming language written in Rust for experimenting with bytecode and virtual machines.
 
-The project aims to explore concurrency through isolated actors, message passing, bounded mailboxes, and deterministic execution.
+Its parser, compiler, and stack-based VM provide a starting point for adding language features. Use `--bytecode` to see how the compiler translates a program into VM instructions.
 
-> **Project status:** Early alpha. Under active development.
+> **Project status:** Archived. Programs run sequentially. The original goal of concurrent execution remains unfinished.
 
 ## Installation
 
@@ -41,11 +41,11 @@ Enable the TextMate Bundles plugin, then import the `editors/textmate` folder. `
 
 Compile and execute a Rill program:
 ```bash
-rill hello.rill
+rill examples/basics/arithmetic.rill
 ```
 Inspect the compiled bytecode without executing:
 ```bash
-rill --bytecode hello.rill
+rill --bytecode examples/basics/arithmetic.rill
 ```
 Additional commands:
 ```bash
